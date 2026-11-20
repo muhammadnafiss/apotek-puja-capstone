@@ -6,7 +6,10 @@ const router = Router();
 // GET /api/dashboard -> ringkasan + daftar obat beserta status
 router.get('/', async (_req, res) => {
   const { data, error } = await db.from('stok_obat').select('*').order('nama');
-  if (error) return res.status(500).json({ message: 'Gagal mengambil data dashboard.' });
+  if (error) {
+  console.error('Dashboard error:', error);
+  return res.status(500).json({ message: 'Gagal mengambil data dashboard.' });
+}
 
   const ringkasan = {
     total_obat: data.length,

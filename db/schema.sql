@@ -66,3 +66,16 @@ begin
   return case when p_jenis = 'masuk' then v_stok + p_jumlah else v_stok - p_jumlah end;
 end;
 $$;
+
+
+-- Hak akses untuk backend (secret key = role service_role)
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+-- Pengaman: data stok hanya boleh diakses lewat backend, bukan langsung
+-- memakai publishable key dari browser
+revoke all on obat, transaksi_stok, stok_obat from anon, authenticated;
+alter table obat enable row level security;
+alter table transaksi_stok enable row level security;
