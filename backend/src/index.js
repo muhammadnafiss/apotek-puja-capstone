@@ -18,4 +18,8 @@ app.use('/api/stok', requireAuth, stokRoutes);
 app.use('/api/dashboard', requireAuth, dashboardRoutes);
 
 const port = process.env.PORT || 4000;
-app.listen(port, () => console.log(`Backend berjalan di http://localhost:${port}`));
+if (!process.env.VERCEL) {
+  app.listen(port, () => console.log(`Backend berjalan di http://localhost:${port}`));
+}
+
+export default app;
