@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
 // POST /api/stok  { obat_id, jenis: 'masuk'|'keluar', jumlah, catatan? }
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   const { obat_id, jenis, jumlah, catatan } = req.body || {};
   const qty = Number(jumlah);
 

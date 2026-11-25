@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
 // GET /api/dashboard -> ringkasan + daftar obat beserta status
-router.get('/', async (_req, res) => {
+router.get('/', requireAuth, async (_req, res) => {
   const { data, error } = await db.from('stok_obat').select('*').order('nama');
   if (error) {
   console.error('Dashboard error:', error);

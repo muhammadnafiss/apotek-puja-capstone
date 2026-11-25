@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
 // GET /api/obat?q=para  -> cari berdasarkan nama atau kategori
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   const q = (req.query.q || '').toString().trim().replace(/[%,()]/g, '');
   let query = db.from('stok_obat').select('*').order('nama');
   if (q) query = query.or(`nama.ilike.%${q}%,kategori.ilike.%${q}%`);

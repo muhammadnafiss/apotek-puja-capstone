@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, clearToken } from '../api.js';
 
 // Placeholder: nanti diganti kartu ringkasan, grafik (Recharts), pencarian, dan formulir stok.
-export default function Dashboard() {
+export default function dashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 

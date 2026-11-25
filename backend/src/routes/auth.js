@@ -1,21 +1,62 @@
+
 import { Router } from 'express';
 import { authClient } from '../supabase.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// POST /api/auth/login  { email, password }
+// POST /api/auth/login
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body || {};
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email dan kata sandi wajib diisi.' });
+  try {
+    const { email, password } = req.body || {};
+
+    if (
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password
+    ) {
+      return res.status(400).json({
+        message: 'Email dan kata sandi wajib diisi.',
+      });
+    }
+
+    const { data, error } =
+      await authClient.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+    if (error || !data?.session) {
+      return res.status(401).json({
+        message: 'Email atau kata sandi salah.',
+      });
+    }
+
+    return res.status(200).json({
+      token: data.session.access_token,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+      },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+
+    return res.status(500).json({
+      message: 'Terjadi kesalahan saat login.',
+    });
   }
-  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-  if (error) {
-    return res.status(401).json({ message: 'Email atau kata sandi salah.' });
-  }
-  res.json({
-    token: data.session.access_token,
-    user: { id: data.user.id, email: data.user.email },
+});
+
+// GET /api/auth/me
+// Memeriksa apakah sesi pegawai masih valid
+router.get('/me', requireAuth, (req, res) => {
+  return res.status(200).json({
+    user: {
+      id: req.user.id,
+      email: req.user.email,
+    },
   });
 });
 
