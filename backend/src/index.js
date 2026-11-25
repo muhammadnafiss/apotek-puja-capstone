@@ -1,4 +1,5 @@
 import express from 'express';
+import app from './app.js';
 import cors from 'cors';
 import { requireAuth } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
