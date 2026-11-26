@@ -3,6 +3,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { getToken } from './api.js';
 import LoginPage from './pages/loginPage.jsx';
 import DashboardPage from './pages/dashboardPage.jsx';
+import MedicinePage from './pages/medicinePage.jsx';
+import StockPage from './pages/stockPage.jsx';
+import HistoryPage from './pages/historyPage.jsx';
 
 // Halaman dashboard tidak bisa dibuka tanpa login
 function ProtectedRoute({ children }) {
@@ -23,6 +26,33 @@ export default function App() {
           <GuestRoute>
             <LoginPage />
           </GuestRoute>
+        }
+      />
+
+      <Route
+        path="/riwayat"
+        element={
+          <ProtectedRoute>
+            <HistoryPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/stok"
+        element={
+          <ProtectedRoute>
+            <StockPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/obat"
+        element={
+          <ProtectedRoute>
+            <MedicinePage />
+          </ProtectedRoute>
         }
       />
 

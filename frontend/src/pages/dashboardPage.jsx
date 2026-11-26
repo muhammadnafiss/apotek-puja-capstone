@@ -1,32 +1,251 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
+import AppNavigation from '../components/AppNavigation.jsx';
 
-// Placeholder: nanti diganti kartu ringkasan, grafik (Recharts), pencarian, dan formulir stok.
-export default function dashboardPage() {
+function formatNumber(value) {
+  return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
+}
+
+function StatusBadge({ status }) {
+  const normalized = String(status || '').toLowerCase();
+  const label = normalized === 'aman' ? 'Aman' : normalized === 'menipis' ? 'Menipis' : normalized === 'habis' ? 'Habis' : 'Tidak diketahui';
+  return <span className={`status status-${normalized}`}>{label}</span>;
+}
+
+function StatCard({ label, value, note, tone, symbol }) {
+  return (
+    <article className={`stat-card ${tone}`}>
+      <div className="stat-top">
+        <span>{label}</span>
+        <span className="stat-symbol" aria-hidden="true">{symbol}</span>
+      </div>
+      <div className="stat-value">{formatNumber(value)}</div>
+      <div className="stat-note">{note}</div>
+    </article>
+  );
+}
+
+export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    api('/dashboard').then(setData).catch((e) => setError(e.message));
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api('/dashboard');
+      setData(result);
+      setLastUpdated(new Date());
+    } catch (err) {
+      setError(err.message || 'Gagal memuat data dashboard.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const medicines = Array.isArray(data?.obat) ? data.obat : [];
+  const summary = data?.ringkasan || { total_obat: medicines.length, aman: 0, menipis: 0, habis: 0 };
+
+  const filteredMedicines = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('id-ID');
+    if (!term) return medicines;
+    return medicines.filter((item) =>
+      [item.nama, item.kategori, item.satuan, item.status]
+        .some((value) => String(value ?? '').toLocaleLowerCase('id-ID').includes(term))
+    );
+  }, [medicines, query]);
+
+  const attentionMedicines = medicines.filter((item) =>
+    item.status === 'menipis' || item.status === 'habis'
+  );
+
+  function handleLogout() {
+    clearToken();
+    navigate('/login', { replace: true });
+  }
+
   return (
-    <div style={{ padding: 16 }}>
-      <button onClick={() => { clearToken(); window.location.href = '/login'; }}>Keluar</button>
-      <h1>Dashboard Stok</h1>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
-      {!data && !error && <p>Memuat...</p>}
-      {data && (
-        <>
-          <p>Total: {data.ringkasan.total_obat} | Aman: {data.ringkasan.aman} |
-             Menipis: {data.ringkasan.menipis} | Habis: {data.ringkasan.habis}</p>
-          <ul>
-            {data.obat.map((o) => (
-              <li key={o.id}>{o.nama} - {o.stok_saat_ini} {o.satuan} ({o.status})</li>
-            ))}
-          </ul>
-        </>
-      )}
+    <div className="app-shell">
+      <AppNavigation />
+
+      <main className="page-container dashboard">
+        <section className="page-title-row">
+          <div>
+            <div className="eyebrow">RINGKASAN PERSEDIAAN</div>
+            <h1>Dashboard</h1>
+            <p>Pantau kondisi dan ketersediaan stok obat Apotek Puja.</p>
+          </div>
+          <div className="dashboard-actions">
+            <span className="sync-indicator"><i /> {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
+            <button className="refresh-button" type="button" onClick={loadDashboard} disabled={loading}>
+              <span aria-hidden="true">↻</span> {loading ? 'Memuat...' : 'Muat ulang'}
+            </button>
+          </div>
+        </section>
+
+        {error && (
+          <div className="dashboard-error" role="alert">
+            <strong>Data dashboard tidak dapat dimuat.</strong>
+            <span>{error}</span>
+            <button type="button" onClick={loadDashboard}>Coba lagi</button>
+          </div>
+        )}
+
+        {loading && !data ? (
+          <div className="dashboard-loading" role="status">
+            <span className="loading-spinner" /> Memuat data persediaan...
+          </div>
+        ) : data ? (
+          <>
+            <section className="stats-grid" aria-label="Ringkasan stok obat">
+              <StatCard label="TOTAL JENIS OBAT" value={summary.total_obat} note="Jenis obat terdaftar" tone="blue" symbol="▦" />
+              <StatCard label="STOK AMAN" value={summary.aman} note="Di atas batas minimum" tone="green" symbol="✓" />
+              <StatCard label="STOK MENIPIS" value={summary.menipis} note="Perlu segera diperhatikan" tone="amber" symbol="!" />
+              <StatCard label="STOK HABIS" value={summary.habis} note="Tidak tersedia saat ini" tone="red" symbol="×" />
+            </section>
+
+            <section className="dashboard-grid">
+              <article className="panel attention-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Perlu Perhatian</h2>
+                    <p>Obat dengan stok menipis atau habis</p>
+                  </div>
+                  <span className="count-pill">{attentionMedicines.length} obat</span>
+                </div>
+                {attentionMedicines.length ? (
+                  <div className="attention-list">
+                    {attentionMedicines.slice(0, 5).map((item) => {
+                      const minimum = Number(item.stok_minimum) || 0;
+                      const current = Number(item.stok_saat_ini) || 0;
+                      const ratio = minimum > 0 ? Math.min(100, Math.max(0, current / minimum * 100)) : (current > 0 ? 100 : 0);
+                      return (
+                        <div className={`attention-item ${item.status === 'habis' ? 'is-empty' : ''}`} key={item.id}>
+                          <div className="attention-item-head">
+                            <div>
+                              <strong>{item.nama}</strong>
+                              <span>{item.kategori || 'Tanpa kategori'}</span>
+                            </div>
+                            <StatusBadge status={item.status} />
+                          </div>
+                          <div className="stock-track"><span style={{ width: `${ratio}%` }} /></div>
+                          <div className="attention-item-foot">
+                            <span>Stok: <b>{formatNumber(current)} {item.satuan || 'unit'}</b></span>
+                            <span>Minimum: {formatNumber(minimum)}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <span className="empty-icon">✓</span>
+                    <strong>Semua stok dalam kondisi aman</strong>
+                    <p>Tidak ada obat yang berstatus menipis atau habis.</p>
+                  </div>
+                )}
+                {attentionMedicines.length > 5 && (
+                  <p className="list-footnote">Menampilkan 5 dari {attentionMedicines.length} obat yang perlu diperhatikan.</p>
+                )}
+              </article>
+
+              <article className="panel insight-panel">
+                <div className="panel-heading">
+                  <div className="insight-title">
+                    <span className="insight-icon" aria-hidden="true">✧</span>
+                    <div>
+                      <h2>Analisis Persediaan</h2>
+                      <p>Ikhtisar kondisi stok saat ini</p>
+                    </div>
+                  </div>
+                  <span className="beta-pill">RINGKASAN</span>
+                </div>
+                <div className="insight-body">
+                  <div className="insight-graphic" aria-hidden="true">▥</div>
+                  <h3>{attentionMedicines.length ? `${attentionMedicines.length} jenis obat membutuhkan perhatian` : 'Persediaan terpantau aman'}</h3>
+                  <p>
+                    {attentionMedicines.length
+                      ? `Terdapat ${formatNumber(summary.menipis)} obat menipis dan ${formatNumber(summary.habis)} obat habis berdasarkan data stok terkini.`
+                      : 'Seluruh obat memiliki stok di atas batas minimum berdasarkan data yang tersedia.'}
+                  </p>
+                  <div className="insight-disclaimer">
+                    <strong>Catatan data</strong>
+                    <span>Ringkasan ini dihitung dari stok aktual. Prediksi waktu habis dan rekomendasi AI belum tersedia pada versi ini.</span>
+                  </div>
+                </div>
+              </article>
+            </section>
+
+            <section className="panel inventory-panel">
+              <div className="inventory-heading">
+                <div>
+                  <h2>Inventaris Obat</h2>
+                  <p>Daftar persediaan obat yang tercatat di sistem</p>
+                </div>
+                <span className="inventory-count">{formatNumber(medicines.length)} jenis obat</span>
+              </div>
+              <div className="inventory-toolbar">
+                <label className="search-box">
+                  <span aria-hidden="true">⌕</span>
+                  <input
+                    type="search"
+                    placeholder="Cari nama, kategori, atau status obat..."
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    aria-label="Cari obat"
+                  />
+                  {query && <button type="button" onClick={() => setQuery('')} aria-label="Hapus pencarian">×</button>}
+                </label>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>NAMA OBAT</th>
+                      <th>KATEGORI</th>
+                      <th>STOK SAAT INI</th>
+                      <th>STOK MINIMUM</th>
+                      <th>STATUS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredMedicines.length ? filteredMedicines.map((item) => (
+                      <tr key={item.id}>
+                        <td className="medicine-name">{item.nama}</td>
+                        <td>{item.kategori || '—'}</td>
+                        <td><strong className={item.status === 'habis' ? 'stock-zero' : ''}>{formatNumber(item.stok_saat_ini)} {item.satuan || 'unit'}</strong></td>
+                        <td>{formatNumber(item.stok_minimum)} {item.satuan || 'unit'}</td>
+                        <td><StatusBadge status={item.status} /></td>
+                      </tr>
+                    )) : (
+                      <tr><td className="table-empty" colSpan="5">{query ? 'Tidak ada obat yang cocok dengan pencarian.' : 'Belum ada data obat.'}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="inventory-footer">
+                <span>Menampilkan {formatNumber(filteredMedicines.length)} dari {formatNumber(medicines.length)} jenis obat</span>
+                {query && <button type="button" onClick={() => setQuery('')}>Reset pencarian</button>}
+              </div>
+            </section>
+          </>
+        ) : !error ? (
+          <div className="dashboard-loading">Belum ada data dashboard.</div>
+        ) : null}
+      </main>
+      <footer className="dashboard-footer">
+        <span>© {new Date().getFullYear()} Apotek Puja</span>
+        <span>SISTEM INFORMASI STOK OBAT</span>
+      </footer>
     </div>
   );
 }
