@@ -325,11 +325,24 @@ td.medicine-name { color: #26352f; font-weight: 650; }
 .nav-item { text-decoration: none; cursor: pointer; }
 .nav-coming-soon { cursor: not-allowed; }
 @media (max-width: 760px) {
-  .medicine-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
-  .medicine-summary > div:nth-child(2) { border-right: 0; }
-  .medicine-summary > div:nth-child(3) { padding-left: 2px; }
-  .medicine-toolbar { align-items: stretch; }
-  .medicine-search { width: 100%; flex-basis: 100%; }
+  .mobile-bottom-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 58px;
+    padding: 5px;
+    border-radius: 16px;
+  }
+  .mobile-nav-link {
+    font-size: 11px;
+    line-height: 13px;
+    gap: 3px;
+    padding: 6px 2px;
+  }
+  .mobile-nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
 }
 @media (max-width: 620px) {
   .medicine-title-actions { width: 100%; justify-content: space-between; }
@@ -504,3 +517,128 @@ td.medicine-name { color: #26352f; font-weight: 650; }
 .modal-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .modal-actions { margin-top: 6px; display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 540px) { .modal-form { grid-template-columns: 1fr; } }
+/* === UI Polish: Tipografi, Ikon SVG, Kartu & Mobile 4-Tab === */
+.logout-button { display: inline-flex; align-items: center; gap: 6px; transition: background .15s, border-color .15s; }
+.refresh-button, .filter-button, .sidebar-link, .stat-card, .panel, .add-medicine-button { transition: all .18s ease; }
+
+/* Perbesar tipografi agar nyaman dibaca pegawai apotek */
+.page-title-row p { font-size: 13px; line-height: 20px; }
+.stat-top { font-size: 11px; }
+.stat-note { font-size: 12px; }
+.panel-heading p, .inventory-heading p, .medicine-catalog-heading p { font-size: 12.5px; }
+.count-pill, .inventory-count { font-size: 11.5px; padding: 5px 11px; }
+.filter-button, .category-select { font-size: 12px; min-height: 38px; }
+.filter-button span { font-size: 10.5px; }
+.search-box input { font-size: 13px; }
+.medicine-name, .medicine-name-cell strong, table td { font-size: 13px; }
+.medicine-name-cell small { font-size: 11px; }
+table th { font-size: 11px; letter-spacing: .5px; }
+.status { font-size: 11.5px; padding: 4px 10px; }
+.inventory-footer, .medicine-table-footer { font-size: 12px; }
+.insight-body p, .insight-disclaimer span, .medicine-note p { font-size: 12.5px; line-height: 19px; }
+
+/* Polish kartu, panel grafik, dan hover baris tabel */
+.stat-card { border-radius: 14px; box-shadow: 0 2px 8px rgba(18, 44, 34, .04); }
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(18, 44, 34, .08); }
+.panel { border-radius: 14px; box-shadow: 0 2px 10px rgba(18, 44, 34, .035); }
+.chart-panel { margin-bottom: 24px; }
+.chart-panel .panel-heading { margin-bottom: 16px; }
+tbody tr:hover { background: #f8fbfa; }
+
+/* Ukuran ikon sidebar & mobile 4 tab */
+.sidebar-icon, .mobile-nav-icon { font-size: inherit; }
+@media (max-width: 760px) {
+  .mobile-bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mobile-nav-link { font-size: 11px; gap: 4px; }
+}
+/* === Polish Penempatan Teks & Ukuran Font Card Dashboard === */
+.page-title-row h1,
+.panel-heading h2,
+.inventory-heading h2,
+.medicine-catalog-heading h2,
+.insight-body h3 { margin: 0; }
+
+.page-title-row p,
+.panel-heading p,
+.inventory-heading p,
+.medicine-catalog-heading p { margin: 4px 0 0; font-size: 13.5px; line-height: 20px; }
+
+.panel-heading h2,
+.inventory-heading h2,
+.medicine-catalog-heading h2 { font-size: 18px; line-height: 24px; }
+
+.insight-title { align-items: center; gap: 12px; }
+.insight-icon { width: 38px; height: 38px; flex: 0 0 38px; }
+
+/* Stat cards lebih tegas & mudah dibaca */
+.stat-top { font-size: 12px; letter-spacing: .5px; }
+.stat-value { margin-top: 10px; font-size: 34px; line-height: 40px; }
+.stat-note { margin-top: 6px; font-size: 13px; }
+
+/* Card Perlu Perhatian */
+.attention-item { padding: 15px 16px; }
+.attention-item-head strong { font-size: 14px; }
+.attention-item-head > div span { font-size: 12.5px; }
+.attention-item-foot { font-size: 12.5px; }
+.status { font-size: 12px; padding: 4px 11px; }
+
+/* Card Analisis Persediaan */
+.beta-pill { font-size: 11px; padding: 5px 10px; }
+.insight-body { padding: 20px 10px 4px; }
+.insight-body h3 { font-size: 17px; line-height: 24px; }
+.insight-body > p { margin: 8px auto 0; font-size: 13.5px; line-height: 21px; }
+.insight-disclaimer { margin-top: 20px; padding: 14px 16px; gap: 5px; }
+.insight-disclaimer strong { font-size: 12.5px; }
+.insight-disclaimer span { font-size: 12.5px; line-height: 19px; }
+
+/* Sidebar & tombol atas sedikit lebih lega */
+.sidebar-link { font-size: 13.5px; }
+.logout-button, .refresh-button { font-size: 13px; }
+@media (max-width: 620px) {
+  /* Kembalikan StatCard Dashboard ke 2x2 agar ringkas */
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stat-top { font-size: 11px; }
+  .stat-value { font-size: 28px; line-height: 34px; }
+  .stat-note { font-size: 11.5px; }
+
+  /* 4 kolom menyamping seperti navbar, teks turun ke bawah */
+  .medicine-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 12px 8px;
+  }
+  .medicine-summary > div {
+    padding: 4px 2px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 5px;
+    row-gap: 4px;
+    border-right: 1px solid #f0f3f1;
+    border-bottom: 0;
+    text-align: center;
+  }
+  .medicine-summary > div:last-child { border-right: 0; }
+  .medicine-summary > div b { font-size: 16px; line-height: 1; }
+  .medicine-summary > div > span:last-child {
+    flex-basis: 100%;
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  /* Toolbar & tombol Daftar Obat di HP */
+  .medicine-title-actions { flex-wrap: wrap; gap: 8px; }
+  .category-select { width: 100%; }
+
+  /* Empty state Riwayat tidak terpotong */
+  .history-empty-state {
+    position: sticky;
+    left: 0;
+    width: calc(100vw - 44px);
+    min-height: 200px;
+    padding: 24px 16px;
+  }
+  .history-panel-heading { flex-wrap: wrap; }
+}

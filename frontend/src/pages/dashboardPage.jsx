@@ -3,6 +3,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import StockChart from '../components/StockChart.jsx';
+import {
+  Package,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  RefreshCw,
+  Sparkles,
+  BarChart3,
+  Search,
+  X,
+} from 'lucide-react';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -88,7 +99,7 @@ export default function DashboardPage() {
           <div className="dashboard-actions">
             <span className="sync-indicator"><i /> {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
             <button className="refresh-button" type="button" onClick={loadDashboard} disabled={loading}>
-              <span aria-hidden="true">↻</span> {loading ? 'Memuat...' : 'Muat ulang'}
+              <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
             </button>
           </div>
         </section>
@@ -108,10 +119,10 @@ export default function DashboardPage() {
         ) : data ? (
           <>
             <section className="stats-grid" aria-label="Ringkasan stok obat">
-              <StatCard label="TOTAL JENIS OBAT" value={summary.total_obat} note="Jenis obat terdaftar" tone="blue" symbol="▦" />
-              <StatCard label="STOK AMAN" value={summary.aman} note="Di atas batas minimum" tone="green" symbol="✓" />
-              <StatCard label="STOK MENIPIS" value={summary.menipis} note="Perlu segera diperhatikan" tone="amber" symbol="!" />
-              <StatCard label="STOK HABIS" value={summary.habis} note="Tidak tersedia saat ini" tone="red" symbol="×" />
+              <StatCard label="TOTAL JENIS OBAT" value={summary.total_obat} note="Jenis obat terdaftar" tone="blue" symbol={<Package size={17} />} />
+              <StatCard label="STOK AMAN" value={summary.aman} note="Di atas batas minimum" tone="green" symbol={<CheckCircle2 size={17} />} />
+              <StatCard label="STOK MENIPIS" value={summary.menipis} note="Perlu segera diperhatikan" tone="amber" symbol={<AlertTriangle size={17} />} />
+              <StatCard label="STOK HABIS" value={summary.habis} note="Tidak tersedia saat ini" tone="red" symbol={<XCircle size={17} />} />
             </section>
 
             <section className="dashboard-grid">
@@ -150,7 +161,7 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <div className="empty-state">
-                    <span className="empty-icon">✓</span>
+                    <span className="empty-icon"><CheckCircle2 size={22} /></span>
                     <strong>Semua stok dalam kondisi aman</strong>
                     <p>Tidak ada obat yang berstatus menipis atau habis.</p>
                   </div>
@@ -163,7 +174,7 @@ export default function DashboardPage() {
               <article className="panel insight-panel">
                 <div className="panel-heading">
                   <div className="insight-title">
-                    <span className="insight-icon" aria-hidden="true">✧</span>
+                    <span className="insight-icon" aria-hidden="true"><Sparkles size={17} /></span>
                     <div>
                       <h2>Analisis Persediaan</h2>
                       <p>Ikhtisar kondisi stok saat ini</p>
@@ -172,7 +183,7 @@ export default function DashboardPage() {
                   <span className="beta-pill">RINGKASAN</span>
                 </div>
                 <div className="insight-body">
-                  <div className="insight-graphic" aria-hidden="true">▥</div>
+                  <div className="insight-graphic" aria-hidden="true"><BarChart3 size={24} /></div>
                   <h3>{attentionMedicines.length ? `${attentionMedicines.length} jenis obat membutuhkan perhatian` : 'Persediaan terpantau aman'}</h3>
                   <p>
                     {attentionMedicines.length
@@ -187,7 +198,7 @@ export default function DashboardPage() {
               </article>
             </section>
             
-            <section className="panel">
+            <section className="panel chart-panel">
               <div className="panel-heading">
                 <div>
                     <h2>Visualisasi Stok Terendah</h2>
@@ -208,7 +219,7 @@ export default function DashboardPage() {
               </div>
               <div className="inventory-toolbar">
                 <label className="search-box">
-                  <span aria-hidden="true">⌕</span>
+                  <span aria-hidden="true"><Search size={15} aria-hidden="true" /></span>
                   <input
                     type="search"
                     placeholder="Cari nama, kategori, atau status obat..."
@@ -216,7 +227,7 @@ export default function DashboardPage() {
                     onChange={(event) => setQuery(event.target.value)}
                     aria-label="Cari obat"
                   />
-                  {query && <button type="button" onClick={() => setQuery('')} aria-label="Hapus pencarian">×</button>}
+                  {query && <button type="button" onClick={() => setQuery('')} aria-label="Hapus pencarian"><X size={14} /></button>}
                 </label>
               </div>
               <div className="table-scroll">

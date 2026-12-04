@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import AddMedicineModal from '../components/AddMedicineModal.jsx';
+import { RefreshCw, Plus, Search, X, Info } from 'lucide-react';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -91,10 +92,10 @@ export default function MedicinePage() {
           <div className="medicine-title-actions">
             <span className="sync-indicator"><i />{lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
             <button className="refresh-button" type="button" onClick={() => loadMedicines(query, categoryFilter)} disabled={loading}>
-              <span aria-hidden="true">↻</span> {loading ? 'Memuat...' : 'Muat ulang'}
+              <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
             </button>
             <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
-              <span aria-hidden="true">＋</span> Tambah Obat
+              <span aria-hidden="true"><Plus size={15} aria-hidden="true" /></span> Tambah Obat
             </button>
           </div>
         </section>
@@ -102,7 +103,7 @@ export default function MedicinePage() {
         {successMsg && (
           <div className="success-banner" role="status">
             <span>✓ {successMsg}</span>
-            <button type="button" onClick={() => setSuccessMsg('')} aria-label="Tutup notifikasi">×</button>
+            <button type="button" onClick={() => setSuccessMsg('')} aria-label="Tutup notifikasi"><X size={14} /></button>
           </div>
         )}
 
@@ -175,7 +176,7 @@ export default function MedicinePage() {
           )}
         </section>
 
-        <aside className="medicine-note"><span aria-hidden="true">ⓘ</span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
+        <aside className="medicine-note"><span aria-hidden="true"><Info size={18} aria-hidden="true" /></span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
       </main>
       <footer className="dashboard-footer"><span>Sistem Informasi Stok Obat Apotek Puja</span><span>DATA PERSEDIAAN TERINTEGRASI</span></footer>
       {showAddModal && (
