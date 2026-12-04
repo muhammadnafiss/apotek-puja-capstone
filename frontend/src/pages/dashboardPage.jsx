@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
+import StockChart from '../components/StockChart.jsx';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -114,6 +115,7 @@ export default function DashboardPage() {
             </section>
 
             <section className="dashboard-grid">
+
               <article className="panel attention-panel">
                 <div className="panel-heading">
                   <div>
@@ -183,6 +185,17 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </article>
+            </section>
+            
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                    <h2>Visualisasi Stok Terendah</h2>
+                    <p>Perbandingan stok saat ini dengan batas minimum untuk 6 obat terendah</p>
+                  </div>
+                  <span className="count-pill">Top 6</span>
+              </div>
+              <StockChart medicines={medicines} />
             </section>
 
             <section className="panel inventory-panel">
