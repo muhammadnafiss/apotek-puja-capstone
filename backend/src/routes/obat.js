@@ -5,14 +5,15 @@ import { requireAuth } from '../middleware/auth.js';
 const router = Router();
 
 const KATEGORI_BAKU = [
-  'Tablet/Kapsul',
+  'Tablet/Kapsul/Kaplet',
   'Sirup/Cair',
+  'Injeksi',
   'Salep/Krim',
   'Obat Tetes',
   'Alkes/Lainnya',
 ];
 
-const SATUAN_BAKU = ['Strip', 'Tablet', 'Botol', 'Box'];
+const SATUAN_BAKU = ['Tablet', 'Kaplet', 'Kapsul', 'Botol', 'Vial', 'Ampul', 'Strip', 'Box'];
 
 // GET /api/obat?q=para&kategori=Tablet/Kapsul
 router.get('/', requireAuth, async (req, res) => {

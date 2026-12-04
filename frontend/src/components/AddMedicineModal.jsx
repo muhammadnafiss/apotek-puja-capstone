@@ -3,14 +3,15 @@ import { api } from '../api.js';
 import { X } from 'lucide-react';
 
 const KATEGORI_BAKU = [
-  'Tablet/Kapsul',
+  'Tablet/Kapsul/Kaplet',
   'Sirup/Cair',
+  'Injeksi',
   'Salep/Krim',
   'Obat Tetes',
   'Alkes/Lainnya',
 ];
 
-const SATUAN_BAKU = ['Tablet', 'Strip', 'Botol', 'Box'];
+const SATUAN_BAKU = ['Tablet', 'Kaplet', 'Kapsul', 'Botol', 'Vial', 'Ampul', 'Strip', 'Box'];
 
 export default function AddMedicineModal({ onClose, onSuccess }) {
   const [nama, setNama] = useState('');
