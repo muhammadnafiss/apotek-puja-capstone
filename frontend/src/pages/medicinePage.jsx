@@ -16,8 +16,9 @@ function StatusBadge({ status }) {
 }
 
 const KATEGORI_BAKU = [
-  'Tablet/Kapsul',
+  'Tablet/Kapsul/Kaplet',
   'Sirup/Cair',
+  'Injeksi',
   'Salep/Krim',
   'Obat Tetes',
   'Alkes/Lainnya',
