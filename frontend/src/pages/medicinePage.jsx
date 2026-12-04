@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
+import AddMedicineModal from '../components/AddMedicineModal.jsx';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -29,6 +30,8 @@ export default function MedicinePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
   const navigate = useNavigate();
 
     const loadMedicines = useCallback(async (search = '', kategori = 'semua') => {
@@ -90,8 +93,18 @@ export default function MedicinePage() {
             <button className="refresh-button" type="button" onClick={() => loadMedicines(query, categoryFilter)} disabled={loading}>
               <span aria-hidden="true">↻</span> {loading ? 'Memuat...' : 'Muat ulang'}
             </button>
+            <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
+              <span aria-hidden="true">＋</span> Tambah Obat
+            </button>
           </div>
         </section>
+
+        {successMsg && (
+          <div className="success-banner" role="status">
+            <span>✓ {successMsg}</span>
+            <button type="button" onClick={() => setSuccessMsg('')} aria-label="Tutup notifikasi">×</button>
+          </div>
+        )}
 
         <section className="medicine-summary" aria-label="Ringkasan status obat">
           <div className="medicine-summary-main"><span className="summary-dot all" /> <b>{formatNumber(counts.semua)}</b><span>Total jenis obat</span></div>
@@ -165,6 +178,15 @@ export default function MedicinePage() {
         <aside className="medicine-note"><span aria-hidden="true">ⓘ</span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
       </main>
       <footer className="dashboard-footer"><span>Sistem Informasi Stok Obat Apotek Puja</span><span>DATA PERSEDIAAN TERINTEGRASI</span></footer>
+      {showAddModal && (
+        <AddMedicineModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={(msg) => {
+            setSuccessMsg(msg);
+            loadMedicines(query, categoryFilter);
+          }}
+        />
+      )}
     </div>
   );
 }
