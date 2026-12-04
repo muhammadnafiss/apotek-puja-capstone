@@ -301,6 +301,8 @@ td.medicine-name { color: #26352f; font-weight: 650; }
 .medicine-catalog-heading p { margin-top: 3px; color: #84908a; font-size: 11px; line-height: 17px; }
 .medicine-toolbar { padding: 15px 22px; display: flex; align-items: center; flex-wrap: wrap; gap: 9px; border-top: 1px solid #f0f3f1; border-bottom: 1px solid #f0f3f1; }
 .medicine-search { width: min(420px, 100%); margin-right: auto; }
+.category-select { min-height: 35px; padding: 0 11px; border: 1px solid #e7ece9; border-radius: 7px; color: #394740; background: #fff; font: inherit; font-size: 11px; font-weight: 600; outline: none; }
+.category-select:focus { border-color: #70b5a1; box-shadow: 0 0 0 3px rgba(15,107,92,.08); }
 .filter-button { min-height: 35px; padding: 0 11px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e7ece9; border-radius: 7px; color: #68766f; background: #fff; font-size: 11px; font-weight: 600; }
 .filter-button span { min-width: 19px; padding: 2px 5px; border-radius: 99px; color: #7d8983; background: #f1f5f3; font-size: 9px; text-align: center; }
 .filter-button:hover, .filter-button.selected { border-color: #b8d8ce; color: #075c4f; background: #f2f8f5; }

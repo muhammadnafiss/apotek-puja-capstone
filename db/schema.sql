@@ -3,6 +3,7 @@
 
 create table if not exists obat (
   id            bigint generated always as identity primary key,
+  kode_obat     text generated always as ('OBT-' || lpad(id::text, 3, '0')) stored,
   nama          text not null,
   kategori      text,
   satuan        text default 'pcs',
@@ -12,14 +13,18 @@ create table if not exists obat (
   created_at    timestamptz default now()
 );
 
+create unique index if not exists idx_obat_nama_unique on obat (lower(trim(nama)));
+
 create table if not exists transaksi_stok (
-  id          bigint generated always as identity primary key,
-  obat_id     bigint not null references obat(id) on delete cascade,
-  jenis       text not null check (jenis in ('masuk', 'keluar')),
-  jumlah      integer not null check (jumlah > 0),
-  catatan     text,
-  user_id     uuid,
-  created_at  timestamptz default now()
+  id                bigint generated always as identity primary key,
+  obat_id           bigint not null references obat(id) on delete cascade,
+  jenis             text not null check (jenis in ('masuk', 'keluar')),
+  jumlah            integer not null check (jumlah > 0),
+  tanggal_transaksi date not null default current_date check (tanggal_transaksi <= current_date),
+  tanggal_expired   date,
+  catatan           text,
+  user_id           uuid,
+  created_at        timestamptz default now()
 );
 
 create index if not exists idx_transaksi_obat on transaksi_stok(obat_id);
@@ -39,11 +44,18 @@ select id, nama, kategori, satuan, stok_awal, stok_minimum, tanggal_ed, stok_saa
     when stok_saat_ini <= 0 then 'habis'
     when stok_saat_ini <= stok_minimum then 'menipis'
     else 'aman'
-  end as status
+  end as status,
+  kode_obat
 from agg;
 
 create or replace function catat_transaksi(
-  p_obat_id bigint, p_jenis text, p_jumlah integer, p_catatan text, p_user_id uuid
+  p_obat_id bigint,
+  p_jenis text,
+  p_jumlah integer,
+  p_catatan text,
+  p_user_id uuid,
+  p_tanggal_transaksi date default current_date,
+  p_tanggal_expired date default null
 ) returns integer
 language plpgsql as $$
 declare
@@ -54,14 +66,26 @@ begin
     raise exception 'Obat tidak ditemukan';
   end if;
 
+  if p_tanggal_transaksi > current_date then
+    raise exception 'Tanggal transaksi tidak boleh melebihi hari ini';
+  end if;
+
+  if p_jenis = 'masuk' and p_tanggal_expired is not null and p_tanggal_expired < p_tanggal_transaksi then
+    raise exception 'Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal transaksi';
+  end if;
+
   select stok_saat_ini into v_stok from stok_obat where id = p_obat_id;
 
   if p_jenis = 'keluar' and p_jumlah > v_stok then
     raise exception 'Stok tidak cukup (tersisa %)', v_stok;
   end if;
 
-  insert into transaksi_stok (obat_id, jenis, jumlah, catatan, user_id)
-  values (p_obat_id, p_jenis, p_jumlah, p_catatan, p_user_id);
+  insert into transaksi_stok (obat_id, jenis, jumlah, tanggal_transaksi, tanggal_expired, catatan, user_id)
+  values (p_obat_id, p_jenis, p_jumlah, p_tanggal_transaksi, p_tanggal_expired, p_catatan, p_user_id);
+
+  if p_jenis = 'masuk' and p_tanggal_expired is not null then
+    update obat set tanggal_ed = p_tanggal_expired where id = p_obat_id;
+  end if;
 
   return case when p_jenis = 'masuk' then v_stok + p_jumlah else v_stok - p_jumlah end;
 end;
