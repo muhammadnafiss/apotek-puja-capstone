@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Pill, Eye, EyeOff, AlertCircle, ShieldCheck, LogIn } from 'lucide-react';
 import { api, setToken } from '../api.js';
-
-const ASSET = '/assets/';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -34,13 +33,13 @@ export default function LoginPage() {
     <main className="login-page">
       <form className="login-card" onSubmit={handleSubmit}>
         <div className="login-brand">
-          <span><img src={`${ASSET}4953e.svg`} width="17" height="17" alt="" /></span>
+          <span><Pill size={18} strokeWidth={2.2} aria-hidden="true" /></span>
           <b>Apotek Puja</b>
         </div>
 
         <div className="login-heading">
           <h1>Masuk</h1>
-          <p>Kelola stok obat apotek</p>
+          <p>Kelola dan pantau stok obat apotek</p>
         </div>
 
         <label htmlFor="login-email">
@@ -74,25 +73,26 @@ export default function LoginPage() {
               aria-pressed={passwordVisible}
               onClick={() => setPasswordVisible((visible) => !visible)}
             >
-              <img src={`${ASSET}dd1fd.svg`} width="17" height="17" alt="" />
+              {passwordVisible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </span>
         </label>
 
         {error && (
           <div className="login-error" role="alert">
-            <img src={`${ASSET}d53b7.svg`} width="15" height="15" alt="" />
+            <AlertCircle size={16} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         <button className="primary login-submit" type="submit" disabled={loading}>
-          {loading ? 'Memproses...' : 'Masuk'}
+          <LogIn size={16} aria-hidden="true" />
+          <span>{loading ? 'Memproses...' : 'Masuk'}</span>
         </button>
 
         <div className="secure">
-          <img src={`${ASSET}f02fb.svg`} width="12" height="12" alt="" />
-          SISTEM INFORMASI FARMASI AMAN
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>SISTEM INFORMASI FARMASI AMAN</span>
         </div>
       </form>
     </main>

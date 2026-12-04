@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, clearToken } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
+import AddMedicineModal from '../components/AddMedicineModal.jsx';
+import { RefreshCw, Plus, Search, X, Info } from 'lucide-react';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -13,21 +15,37 @@ function StatusBadge({ status }) {
   return <span className={`status status-${normalized}`}>{label}</span>;
 }
 
+const KATEGORI_BAKU = [
+  'Tablet/Kapsul/Kaplet',
+  'Sirup/Cair',
+  'Injeksi',
+  'Salep/Krim',
+  'Obat Tetes',
+  'Alkes/Lainnya',
+];
+
 export default function MedicinePage() {
   const [medicines, setMedicines] = useState([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
+  const [categoryFilter, setCategoryFilter] = useState('semua');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
   const navigate = useNavigate();
 
-  const loadMedicines = useCallback(async () => {
+    const loadMedicines = useCallback(async (search = '', kategori = 'semua') => {
     setLoading(true);
     setError('');
     try {
-      // Mengambil katalog aktual dari Supabase melalui backend.
-      const result = await api('/obat');
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('q', search.trim());
+      if (kategori && kategori !== 'semua') params.set('kategori', kategori);
+
+      const qs = params.toString();
+      const result = await api(qs ? `/obat?${qs}` : '/obat');
       setMedicines(Array.isArray(result) ? result : []);
       setLastUpdated(new Date());
     } catch (err) {
@@ -37,7 +55,12 @@ export default function MedicinePage() {
     }
   }, []);
 
-  useEffect(() => { loadMedicines(); }, [loadMedicines]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadMedicines(query, categoryFilter);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, categoryFilter, loadMedicines]);
 
   const counts = useMemo(() => ({
     semua: medicines.length,
@@ -46,15 +69,10 @@ export default function MedicinePage() {
     habis: medicines.filter((item) => item.status === 'habis').length,
   }), [medicines]);
 
-  const filteredMedicines = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase('id-ID');
-    return medicines.filter((item) => {
-      const matchesQuery = !term || [item.nama, item.kategori, item.satuan, item.status]
-        .some((value) => String(value ?? '').toLocaleLowerCase('id-ID').includes(term));
-      const matchesStatus = statusFilter === 'semua' || item.status === statusFilter;
-      return matchesQuery && matchesStatus;
-    });
-  }, [medicines, query, statusFilter]);
+    const filteredMedicines = useMemo(() => {
+    if (statusFilter === 'semua') return medicines;
+    return medicines.filter((item) => item.status === statusFilter);
+  }, [medicines, statusFilter]);
 
   function handleLogout() {
     clearToken();
@@ -74,11 +92,21 @@ export default function MedicinePage() {
           </div>
           <div className="medicine-title-actions">
             <span className="sync-indicator"><i />{lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
-            <button className="refresh-button" type="button" onClick={loadMedicines} disabled={loading}>
-              <span aria-hidden="true">↻</span> {loading ? 'Memuat...' : 'Muat ulang'}
+            <button className="refresh-button" type="button" onClick={() => loadMedicines(query, categoryFilter)} disabled={loading}>
+              <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
+            </button>
+            <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
+              <span aria-hidden="true"><Plus size={15} aria-hidden="true" /></span> Tambah Obat
             </button>
           </div>
         </section>
+
+        {successMsg && (
+          <div className="success-banner" role="status">
+            <span>✓ {successMsg}</span>
+            <button type="button" onClick={() => setSuccessMsg('')} aria-label="Tutup notifikasi"><X size={14} /></button>
+          </div>
+        )}
 
         <section className="medicine-summary" aria-label="Ringkasan status obat">
           <div className="medicine-summary-main"><span className="summary-dot all" /> <b>{formatNumber(counts.semua)}</b><span>Total jenis obat</span></div>
@@ -99,13 +127,24 @@ export default function MedicinePage() {
               <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama obat, kategori, satuan, atau status..." aria-label="Cari obat" />
               {query && <button type="button" onClick={() => setQuery('')} aria-label="Hapus pencarian">×</button>}
             </label>
+                     <select
+                        className="category-select"
+                        value={categoryFilter}
+                        onChange={(event) => setCategoryFilter(event.target.value)}
+                        aria-label="Filter kategori obat"
+                      >
+                        <option value="semua">Semua Kategori</option>
+                        {KATEGORI_BAKU.map((kat) => (
+                          <option key={kat} value={kat}>{kat}</option>
+                        ))}
+                      </select>
             <button className={`filter-button ${statusFilter === 'semua' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('semua')}>Semua <span>{counts.semua}</span></button>
             <button className={`filter-button ${statusFilter === 'aman' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('aman')}>Aman <span>{counts.aman}</span></button>
             <button className={`filter-button ${statusFilter === 'menipis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('menipis')}>Menipis <span>{counts.menipis}</span></button>
             <button className={`filter-button ${statusFilter === 'habis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('habis')}>Habis <span>{counts.habis}</span></button>
           </div>
 
-          {error && <div className="dashboard-error" role="alert"><strong>Daftar obat tidak dapat dimuat.</strong><span>{error}</span><button type="button" onClick={loadMedicines}>Coba lagi</button></div>}
+          {error && <div className="dashboard-error" role="alert"><strong>Daftar obat tidak dapat dimuat.</strong><span>{error}</span><button type="button" onClick={() => loadMedicines(query, categoryFilter)}>Coba lagi</button></div>}
 
           {loading && medicines.length === 0 ? (
             <div className="dashboard-loading" role="status"><span className="loading-spinner" /> Memuat daftar obat...</div>
@@ -117,7 +156,7 @@ export default function MedicinePage() {
                   <tbody>
                     {filteredMedicines.length ? filteredMedicines.map((item) => (
                       <tr key={item.id}>
-                        <td className="medicine-name-cell"><strong>{item.nama}</strong><small>ID Obat: {item.id}</small></td>
+                        <td className="medicine-name-cell"><strong>{item.nama}</strong><small>{item.kode_obat || `ID Obat: ${item.id}`}</small></td>
                         <td>{item.kategori || '—'}</td>
                         <td><strong className={item.status === 'habis' ? 'stock-zero' : 'stock-value'}>{formatNumber(item.stok_saat_ini)} {item.satuan || 'unit'}</strong></td>
                         <td>{formatNumber(item.stok_minimum)} {item.satuan || 'unit'}</td>
@@ -125,22 +164,31 @@ export default function MedicinePage() {
                         <td><StatusBadge status={item.status} /></td>
                       </tr>
                     )) : (
-                      <tr><td className="table-empty" colSpan="6">{medicines.length ? 'Tidak ada obat yang sesuai dengan pencarian atau filter.' : 'Belum ada data obat yang terdaftar.'}</td></tr>
+                      <tr><td className="table-empty" colSpan="6">{(query.trim() || categoryFilter !== 'semua' || statusFilter !== 'semua') ? 'Obat tidak ditemukan untuk pencarian atau filter ini.' : 'Belum ada data obat yang terdaftar.'}</td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
               <div className="medicine-table-footer">
                 <span>Menampilkan <b>{filteredMedicines.length}</b> dari <b>{medicines.length}</b> jenis obat</span>
-                <button type="button" onClick={() => { setQuery(''); setStatusFilter('semua'); }}>Reset pencarian & filter</button>
+                <button type="button" onClick={() => { setQuery(''); setCategoryFilter('semua'); setStatusFilter('semua'); }}>Reset pencarian & filter</button>
               </div>
             </>
           )}
         </section>
 
-        <aside className="medicine-note"><span aria-hidden="true">ⓘ</span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
+        <aside className="medicine-note"><span aria-hidden="true"><Info size={18} aria-hidden="true" /></span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
       </main>
       <footer className="dashboard-footer"><span>Sistem Informasi Stok Obat Apotek Puja</span><span>DATA PERSEDIAAN TERINTEGRASI</span></footer>
+      {showAddModal && (
+        <AddMedicineModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={(msg) => {
+            setSuccessMsg(msg);
+            loadMedicines(query, categoryFilter);
+          }}
+        />
+      )}
     </div>
   );
 }

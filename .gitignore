@@ -19,3 +19,10 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Python / model
+.venv/
+__pycache__/
+.pytest_cache/
+hasil_*.csv
+.env
