@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import { X } from 'lucide-react';
 
 const KATEGORI_BAKU = [
   'Tablet/Kapsul',
@@ -54,7 +55,9 @@ export default function AddMedicineModal({ onClose, onSuccess }) {
             <h2 id="add-medicine-title">Tambah Obat Baru</h2>
             <p>Kode obat (OBT-xxx) dibuat otomatis oleh sistem.</p>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">×</button>
+          <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
 
         <form className="modal-form" onSubmit={handleSubmit}>
