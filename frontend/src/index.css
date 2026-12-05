@@ -703,3 +703,32 @@ tbody tr:hover { background: #f8fbfa; }
 .password-field { margin-top: 6px; }
 .password-field input { margin-top: 0; }
 .password-field button { top: 50%; transform: translateY(-50%); color: #6e7b76; display: grid; place-items: center; }
+/* === Badge Jenis & Jumlah di Riwayat Transaksi === */
+.history-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.history-type-badge.masuk {
+  background: #e8f6ef;
+  color: #0d6f5f;
+}
+.history-type-badge.keluar {
+  background: #fdecec;
+  color: #b83232;
+}
+.history-qty {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.history-qty.masuk {
+  color: #0d6f5f;
+}
+.history-qty.keluar {
+  color: #b83232;
+}
