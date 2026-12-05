@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 
 function today() {
   const date = new Date();
@@ -211,23 +212,33 @@ export default function HistoryPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredTransactions.map((transaction) => (
-                    <tr key={transaction.id}>
-                      <td>{formatDate(transaction.tanggal_transaksi)}</td>
-                      <td>{transaction.obat?.nama || "Tidak diketahui"}</td>
-                      <td>
-                        {transaction.jenis === "masuk"
-                          ? "Stok masuk"
-                          : "Stok keluar"}
-                      </td>
-                      <td>
-                        {formatNumber(transaction.jumlah)}{" "}
-                        {transaction.obat?.satuan ?? ""}
-                      </td>
-                      <td>{transaction.catatan || "—"}</td>
-                      <td>{transaction.user_id ?? "—"}</td>
-                    </tr>
-                  ))
+                  filteredTransactions.map((transaction) => {
+                    const isIncoming = transaction.jenis === "masuk";
+                    return (
+                      <tr key={transaction.id}>
+                        <td>{formatDate(transaction.tanggal_transaksi)}</td>
+                        <td>{transaction.obat?.nama || "Tidak diketahui"}</td>
+                        <td>
+                          <span className={`history-type-badge ${isIncoming ? "masuk" : "keluar"}`}>
+                            {isIncoming ? (
+                              <ArrowDownLeft size={13} aria-hidden="true" />
+                            ) : (
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            )}
+                            {isIncoming ? "Stok Masuk" : "Stok Keluar"}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`history-qty ${isIncoming ? "masuk" : "keluar"}`}>
+                            {isIncoming ? "+" : "−"}
+                            {formatNumber(transaction.jumlah)} {transaction.obat?.satuan ?? ""}
+                          </span>
+                        </td>
+                        <td>{transaction.catatan || "—"}</td>
+                        <td>{transaction.user_id ?? "—"}</td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
