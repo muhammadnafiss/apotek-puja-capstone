@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { buatRingkasanStok } from '../services/summary.js';
 
 const router = Router();
 
@@ -19,7 +20,8 @@ router.get('/', requireAuth, async (_req, res) => {
     habis: data.filter((o) => o.status === 'habis').length,
   };
   // Nanti: tambahkan perkiraan hari habis dari API prediksi (FastAPI) + ringkasan AI
-  res.json({ ringkasan, obat: data });
+  const analisis = await buatRingkasanStok(ringkasan, data);
+  res.json({ ringkasan, analisis, obat: data });
 });
 
 export default router;
