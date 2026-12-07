@@ -10,7 +10,7 @@ import {
   XCircle,
   RefreshCw,
   Sparkles,
-  BarChart3,
+  ArrowRight,
   Search,
   X,
 } from 'lucide-react';
@@ -66,6 +66,7 @@ export default function DashboardPage() {
 
   const medicines = Array.isArray(data?.obat) ? data.obat : [];
   const summary = data?.ringkasan || { total_obat: medicines.length, aman: 0, menipis: 0, habis: 0 };
+  const analisis = data?.analisis || null;
 
   const filteredMedicines = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('id-ID');
@@ -79,6 +80,21 @@ export default function DashboardPage() {
   const attentionMedicines = medicines.filter((item) =>
     item.status === 'menipis' || item.status === 'habis'
   );
+  const totalSafe = summary.total_obat || 0;
+  const amanPct = totalSafe ? Math.round((summary.aman / totalSafe) * 100) : 0;
+  const menipisPct = totalSafe ? Math.round((summary.menipis / totalSafe) * 100) : 0;
+  const habisPct = totalSafe ? Math.round((summary.habis / totalSafe) * 100) : 0;
+  const emptyMedicines = attentionMedicines.filter((item) => item.status === 'habis');
+  const lowMedicines = attentionMedicines.filter((item) => item.status === 'menipis');
+
+  const categoryStats = useMemo(() => {
+    const counts = new Map();
+    for (const item of medicines) {
+      const key = item.kategori || 'Lainnya';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [medicines]);
 
   function handleLogout() {
     clearToken();
@@ -180,19 +196,87 @@ export default function DashboardPage() {
                       <p>Ikhtisar kondisi stok saat ini</p>
                     </div>
                   </div>
-                  <span className="beta-pill">RINGKASAN</span>
+                  <span className={`beta-pill ${analisis?.sumber === 'ai' ? 'is-ai' : 'is-fallback'}`}>
+                    {analisis?.sumber === 'ai' ? 'RINGKASAN AI' : 'TEMPLAT CADANGAN'}
+                  </span>
                 </div>
-                <div className="insight-body">
-                  <div className="insight-graphic" aria-hidden="true"><BarChart3 size={24} /></div>
-                  <h3>{attentionMedicines.length ? `${attentionMedicines.length} jenis obat membutuhkan perhatian` : 'Persediaan terpantau aman'}</h3>
-                  <p>
-                    {attentionMedicines.length
-                      ? `Terdapat ${formatNumber(summary.menipis)} obat menipis dan ${formatNumber(summary.habis)} obat habis berdasarkan data stok terkini.`
-                      : 'Seluruh obat memiliki stok di atas batas minimum berdasarkan data yang tersedia.'}
-                  </p>
+
+                <div className="insight-content">
+                  <div className="insight-narrative">
+                    <h3>
+                      {attentionMedicines.length
+                        ? `${attentionMedicines.length} jenis obat membutuhkan perhatian`
+                        : 'Persediaan terpantau aman'}
+                    </h3>
+                    <p>
+                      {analisis?.teks ||
+                        (attentionMedicines.length
+                          ? `Terdapat ${formatNumber(summary.menipis)} obat menipis dan ${formatNumber(summary.habis)} obat habis berdasarkan data stok terkini.`
+                          : 'Seluruh obat memiliki stok di atas batas minimum berdasarkan data yang tersedia.')}
+                    </p>
+                  </div>
+
+                  <div className="insight-health">
+                    <div className="insight-health-head">
+                      <strong>Kondisi Stok Obat</strong>
+                      <span className="insight-health-pct">{amanPct}% Aman</span>
+                    </div>
+                    <div className="insight-health-bar" aria-label="Proporsi status stok obat">
+                      {summary.aman > 0 && <span className="seg-aman" style={{ width: `${amanPct}%` }} />}
+                      {summary.menipis > 0 && <span className="seg-menipis" style={{ width: `${menipisPct}%` }} />}
+                      {summary.habis > 0 && <span className="seg-habis" style={{ width: `${habisPct}%` }} />}
+                    </div>
+                    <div className="insight-health-legend">
+                      <span><i className="dot-aman" /> Aman <b>{formatNumber(summary.aman)}</b> ({amanPct}%)</span>
+                      <span><i className="dot-menipis" /> Menipis <b>{formatNumber(summary.menipis)}</b> ({menipisPct}%)</span>
+                      <span><i className="dot-habis" /> Habis <b>{formatNumber(summary.habis)}</b> ({habisPct}%)</span>
+                    </div>
+                  </div>
+
+                  <div className="insight-actions-box">
+                    <div className="insight-actions-head">
+                      <strong>Prioritas Pengadaan</strong>
+                      <Link className="insight-cta" to="/stok">
+                        Catat Stok Masuk <ArrowRight size={13} aria-hidden="true" />
+                      </Link>
+                    </div>
+                    {attentionMedicines.length ? (
+                      <div className="insight-chips">
+                        {emptyMedicines.slice(0, 4).map((item) => (
+                          <span className="insight-chip is-habis" key={item.id}>
+                            {item.nama} · Habis
+                          </span>
+                        ))}
+                        {lowMedicines.slice(0, 4).map((item) => (
+                          <span className="insight-chip is-menipis" key={item.id}>
+                            {item.nama} · Sisa {formatNumber(item.stok_saat_ini)}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="insight-all-safe">Tidak ada obat yang perlu segera dipesan ulang saat ini.</p>
+                    )}
+                  </div>
+
+                  {categoryStats.length > 0 && (
+                    <div className="insight-categories">
+                      <strong>Sebaran Kategori Obat</strong>
+                      <div className="insight-category-grid">
+                        {categoryStats.map(([name, count]) => (
+                          <div className="insight-category-item" key={name}>
+                            <span>{name}</span>
+                            <b>{formatNumber(count)}</b>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="insight-disclaimer">
-                    <strong>Catatan data</strong>
-                    <span>Ringkasan ini dihitung dari stok aktual. Prediksi waktu habis dan rekomendasi AI belum tersedia pada versi ini.</span>
+                    <strong>{analisis?.sumber === 'ai' ? 'Sumber ringkasan' : 'Mode cadangan'}</strong>
+                    <span>
+                      {analisis?.catatan || 'Ringkasan ini dihitung dari stok aktual di database.'}
+                    </span>
                   </div>
                 </div>
               </article>
