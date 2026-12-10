@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Search,
   X,
+  Clock,
 } from 'lucide-react';
 
 function formatNumber(value) {
@@ -23,6 +24,41 @@ function StatusBadge({ status }) {
   const normalized = String(status || '').toLowerCase();
   const label = normalized === 'aman' ? 'Aman' : normalized === 'menipis' ? 'Menipis' : normalized === 'habis' ? 'Habis' : 'Tidak diketahui';
   return <span className={`status status-${normalized}`}>{label}</span>;
+}
+
+function PredictionBadge({ item, predictionAvailable }) {
+  if (!predictionAvailable) {
+    return <span className="prediction-pill is-muted">Tidak tersedia</span>;
+  }
+
+  if (item.status === 'habis') {
+    return <span className="prediction-pill is-urgent">0 hari</span>;
+  }
+
+  const pred = item.prediksi;
+  if (!pred || pred.status === 'tidak_dimodelkan') {
+    return <span className="prediction-pill is-muted">Belum dimodelkan</span>;
+  }
+
+  if (pred.status === 'data_tidak_cukup') {
+    return <span className="prediction-pill is-muted">Data belum cukup</span>;
+  }
+
+  if (pred.status === 'tanpa_pemakaian') {
+    return <span className="prediction-pill is-safe">&gt; 365 hari</span>;
+  }
+
+  if (typeof pred.perkiraan_sisa_hari === 'number') {
+    const hari = pred.perkiraan_sisa_hari;
+    const tone = hari <= 7 ? 'is-urgent' : hari <= 14 ? 'is-warning' : 'is-safe';
+    return (
+      <span className={`prediction-pill ${tone}`} title={pred.model ? `Model: ${pred.model}` : undefined}>
+        ± {formatNumber(hari)} hari
+      </span>
+    );
+  }
+
+  return <span className="prediction-pill is-muted">Tidak tersedia</span>;
 }
 
 function StatCard({ label, value, note, tone, symbol }) {
@@ -67,6 +103,8 @@ export default function DashboardPage() {
   const medicines = Array.isArray(data?.obat) ? data.obat : [];
   const summary = data?.ringkasan || { total_obat: medicines.length, aman: 0, menipis: 0, habis: 0 };
   const analisis = data?.analisis || null;
+  const predictionMeta = data?.prediksi_meta || null;
+  const predictionAvailable = Boolean(predictionMeta?.tersedia);
 
   const filteredMedicines = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('id-ID');
@@ -134,6 +172,15 @@ export default function DashboardPage() {
           </div>
         ) : data ? (
           <>
+            {predictionMeta?.pesan && (
+              <div className="prediction-notice" role="status">
+                <Clock size={16} aria-hidden="true" />
+                <div>
+                  <strong>Info Prediksi Stok:</strong> {predictionMeta.pesan}
+                </div>
+              </div>
+            )}
+
             <section className="stats-grid" aria-label="Ringkasan stok obat">
               <StatCard label="TOTAL JENIS OBAT" value={summary.total_obat} note="Jenis obat terdaftar" tone="blue" symbol={<Package size={17} />} />
               <StatCard label="STOK AMAN" value={summary.aman} note="Di atas batas minimum" tone="green" symbol={<CheckCircle2 size={17} />} />
@@ -171,6 +218,12 @@ export default function DashboardPage() {
                             <span>Stok: <b>{formatNumber(current)} {item.satuan || 'unit'}</b></span>
                             <span>Minimum: {formatNumber(minimum)}</span>
                           </div>
+                          {predictionAvailable && typeof item.prediksi?.perkiraan_sisa_hari === 'number' && (
+                            <div className="attention-prediction">
+                              <Clock size={12} aria-hidden="true" />
+                              <span>Perkiraan habis: <b>± {formatNumber(item.prediksi.perkiraan_sisa_hari)} hari</b></span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -322,6 +375,7 @@ export default function DashboardPage() {
                       <th>KATEGORI</th>
                       <th>STOK SAAT INI</th>
                       <th>STOK MINIMUM</th>
+                      <th>PERKIRAAN HABIS</th>
                       <th>STATUS</th>
                     </tr>
                   </thead>
@@ -332,10 +386,11 @@ export default function DashboardPage() {
                         <td>{item.kategori || '—'}</td>
                         <td><strong className={item.status === 'habis' ? 'stock-zero' : ''}>{formatNumber(item.stok_saat_ini)} {item.satuan || 'unit'}</strong></td>
                         <td>{formatNumber(item.stok_minimum)} {item.satuan || 'unit'}</td>
+                        <td><PredictionBadge item={item} predictionAvailable={predictionAvailable} /></td>
                         <td><StatusBadge status={item.status} /></td>
                       </tr>
                     )) : (
-                      <tr><td className="table-empty" colSpan="5">{query ? 'Tidak ada obat yang cocok dengan pencarian.' : 'Belum ada data obat.'}</td></tr>
+                      <tr><td className="table-empty" colSpan="6">{query ? 'Tidak ada obat yang cocok dengan pencarian.' : 'Belum ada data obat.'}</td></tr>
                     )}
                   </tbody>
                 </table>
