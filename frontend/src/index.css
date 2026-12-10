@@ -11,7 +11,17 @@ html, body, #root { width: 100%; min-width: 320px; min-height: 100%; margin: 0; 
 body { min-height: 100vh; background: #f7f9ff; }
 button, input { font: inherit; }
 button { cursor: pointer; }
-:where(button, input):focus-visible { outline: 3px solid rgba(0, 107, 91, .32); outline-offset: 3px; }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0f6b5c;
+  outline-offset: 2px;
+}
+.search-box:focus-within {
+  border-color: #0f6b5c;
+  box-shadow: 0 0 0 3px rgba(15, 107, 92, .16);
+}
+.search-box input:focus-visible {
+  outline: none;
+}
 
 .login-page {
   width: 100%;
@@ -419,9 +429,6 @@ td.medicine-name { color: #26352f; font-weight: 650; }
 .guidance-icon { color: #16809a; font-size: 17px; }
 .stock-guidance-card b { color: #4b5a54; font-size: 10px; }
 .stock-guidance-card ul { margin: 7px 0 0; padding-left: 15px; color: #7f8c86; font-size: 10px; line-height: 17px; }
-.stock-integration-note { padding: 12px 14px; border: 1px dashed #d9e4df; border-radius: 8px; background: #fff; }
-.stock-integration-note b { color: #536159; font-size: 10px; }
-.stock-integration-note p { margin-top: 4px; color: #89958f; font-size: 10px; line-height: 16px; }
 @media (max-width: 900px) { .stock-layout { grid-template-columns: minmax(0, 1fr); } .stock-side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stock-preview-panel { grid-row: span 2; } }
 @media (max-width: 620px) { .stock-title-row { align-items: flex-start; flex-direction: column; } .stock-type-switch { gap: 8px; } .stock-type-switch button { min-height: 70px; padding: 10px; gap: 8px; } .stock-type-icon { width: 32px; height: 32px; } .stock-type-switch b { font-size: 11px; } .stock-type-switch small { font-size: 9px; line-height: 13px; } .stock-side-column { grid-template-columns: minmax(0, 1fr); } .stock-preview-panel { grid-row: auto; } .stock-form { padding: 17px; grid-template-columns: minmax(0, 1fr); } .stock-form-heading { padding: 17px; } .stock-form-actions { flex-wrap: wrap; } .stock-form-actions button { flex: 1; } }
 
@@ -913,4 +920,583 @@ tbody tr:hover { background: #f8fbfa; }
 }
 .insight-content .insight-disclaimer {
   margin-top: auto;
+}
+
+.prediction-notice {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #f0d7a8;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #7c5210;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.prediction-notice svg {
+  flex-shrink: 0;
+  color: #c28016;
+}
+.prediction-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.prediction-pill.is-urgent {
+  background: #fdecec;
+  color: #b42c2c;
+}
+.prediction-pill.is-warning {
+  background: #fef5e3;
+  color: #9a6510;
+}
+.prediction-pill.is-safe {
+  background: #e7f6f1;
+  color: #0f6b5c;
+}
+.prediction-pill.is-muted {
+  background: #f2f4f3;
+  color: #6b7873;
+}
+.attention-prediction {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #5c6b66;
+}
+.attention-prediction b {
+  color: #1d2d28;
+}
+
+/* === P0 & P1 Impeccable Upgrades: ED Badges, Combobox, Account UI, Typography & Contrast === */
+
+/* F2: Penanda risiko kedaluwarsa (ED) & tombol filter */
+.expiry-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.expiry-date-expired {
+  color: #a52228;
+  font-weight: 700;
+}
+.expiry-date-soon {
+  color: #855300;
+  font-weight: 650;
+}
+.expiry-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.expiry-badge.is-expired {
+  background: #fdecec;
+  color: #a52228;
+}
+.expiry-badge.is-soon {
+  background: #fff0d5;
+  color: #855300;
+}
+.filter-button.has-alert:not(.selected) {
+  border-color: #ebc98c;
+  color: #7c4d00;
+  background: #fffaf0;
+}
+.filter-button.has-alert:not(.selected) span {
+  background: #fde7bf;
+  color: #7c4d00;
+}
+
+/* F3: Tautan catat stok langsung dari Dashboard & Katalog */
+.attention-restock-link,
+.row-stock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0b6557;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.attention-restock-link:hover,
+.row-stock-link:hover {
+  color: #00493e;
+  text-decoration: underline;
+}
+a.insight-chip {
+  text-decoration: none;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+a.insight-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(18, 44, 34, .08);
+}
+
+/* F3: Combobox pencarian obat pada /stok */
+.medicine-combobox {
+  position: relative;
+}
+.medicine-combobox-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.combobox-search-icon {
+  position: absolute;
+  left: 12px;
+  display: inline-flex;
+  color: #55635d;
+  pointer-events: none;
+}
+.medicine-combobox-input-wrap input {
+  padding-left: 36px;
+  padding-right: 40px;
+}
+.combobox-clear {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  color: #55635d;
+  background: transparent;
+}
+.combobox-clear:hover {
+  background: #eef4f1;
+  color: #14231f;
+}
+.medicine-combobox-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: 260px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid #d5e2dc;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(15, 29, 41, .12);
+}
+.combobox-option {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  color: #1c2b26;
+}
+.combobox-option:hover,
+.combobox-option.is-selected {
+  background: #edf7f3;
+}
+.combobox-option-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.combobox-option-main strong {
+  font-size: 13.5px;
+  color: #14231f;
+}
+.combobox-option-main small {
+  font-size: 12px;
+  color: #55635d;
+}
+.combobox-option-stock {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0b6557;
+  white-space: nowrap;
+}
+.combobox-option-stock.is-empty {
+  color: #a52228;
+}
+.combobox-empty {
+  padding: 14px 12px;
+  color: #55635d;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* F4: Banner sukses & aksi tombol /stok */
+.stock-banner-inset {
+  margin: 16px 22px 0;
+}
+.success-banner {
+  font-size: 13.5px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.success-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.success-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.success-banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0b5c4d;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.stock-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.stock-submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* F9: Identitas akun aktif di topbar & modal konfirmasi logout */
+.account-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.account-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.account-name {
+  color: #14231f;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: capitalize;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-email {
+  color: #55635d;
+  font-size: 12px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal-card-compact {
+  width: min(420px, 100%);
+}
+.logout-confirm-button {
+  min-height: 40px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #b42328;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.logout-confirm-button:hover {
+  background: #921b1f;
+}
+
+/* F6 & F7: Floor tipografi (min 12px caption, 14px body/input) & kontras WCAG AA */
+.eyebrow { font-size: 12px; line-height: 16px; }
+.sync-indicator { color: #55635d; font-size: 12.5px; }
+.stat-top, .stat-note { color: #55635d; }
+.panel-heading p,
+.inventory-heading p,
+.medicine-catalog-heading p,
+.stock-form-heading p,
+.stock-preview-panel .panel-heading p,
+.history-panel-heading p,
+.history-summary p,
+.medicine-note p,
+.insight-disclaimer span,
+.field-hint,
+.list-footnote,
+.preview-empty,
+.stock-guidance-card ul {
+  color: #55635d;
+  font-size: 13px;
+  line-height: 19px;
+}
+.medicine-name-cell small,
+.attention-item-head > div span,
+.attention-item-foot,
+.inventory-footer,
+.medicine-table-footer,
+.history-table-footer,
+.dashboard-footer {
+  color: #55635d;
+  font-size: 12.5px;
+}
+.dashboard-footer span:last-child,
+.secure,
+.transaction-chip,
+.history-status-pill,
+.count-pill,
+.inventory-count,
+table th {
+  font-size: 12px;
+}
+.secure { color: #55635d; }
+.stock-type-switch b { font-size: 14.5px; }
+.stock-type-switch small { color: #55635d; font-size: 12.5px; }
+.form-field label,
+.history-filter-field > span {
+  color: #2f3e38;
+  font-size: 13px;
+}
+.form-field input,
+.form-field select,
+.form-field textarea,
+.history-filter-field input,
+.history-filter-field select,
+.category-select {
+  font-size: 14px;
+  min-height: 42px;
+}
+.form-field input::placeholder,
+.form-field textarea::placeholder,
+.search-box input::placeholder,
+.login-card input::placeholder {
+  color: #687570;
+}
+.field-error {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.quantity-input-wrap span {
+  color: #55635d;
+  font-size: 12.5px;
+}
+.stock-cancel-button,
+.stock-submit-button,
+.history-reset-button,
+.add-medicine-button,
+.filter-button {
+  min-height: 40px;
+  font-size: 13px;
+}
+.filter-button span {
+  font-size: 12px;
+  color: #46544e;
+}
+.preview-medicine b { font-size: 14px; }
+.preview-medicine small { color: #55635d; font-size: 12.5px; }
+.preview-row { color: #55635d; font-size: 13px; }
+.preview-row b { font-size: 13.5px; }
+.preview-total { font-size: 13px; }
+.preview-total small { font-size: 12px; }
+.stock-guidance-card b,
+.medicine-note b,
+.history-summary strong {
+  color: #26352f;
+  font-size: 13px;
+}
+.medicine-summary > div {
+  color: #55635d;
+  font-size: 13px;
+}
+.medicine-table-footer button,
+.inventory-footer button {
+  font-size: 12.5px;
+}
+.app-sidebar.is-collapsed ~ .dashboard-footer {
+  margin-left: 60px;
+}
+
+/* Penyesuaian padding atas halaman & ukuran label MENU UTAMA di sidebar */
+.page-container {
+  padding-top: 20px;
+}
+.sidebar-caption {
+  font-size: 12.5px;
+  line-height: 18px;
+  letter-spacing: .6px;
+}
+.sidebar-link {
+  font-size: 14px;
+}
+
+/* Perbesar ikon di dalam card di seluruh halaman (desktop & mobile) */
+.stat-top {
+  align-items: flex-start;
+}
+.stat-top > span:first-child {
+  padding-top: 2px;
+  line-height: 16px;
+}
+.stat-value {
+  margin-top: 4px;
+}
+.stat-symbol {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+}
+.stat-symbol svg {
+  width: 22px;
+  height: 22px;
+}
+.insight-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+}
+.insight-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.empty-icon {
+  width: 48px;
+  height: 48px;
+}
+.empty-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.stock-type-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+.stock-type-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.preview-medicine-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 10px;
+}
+.preview-medicine-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.history-summary-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+.history-summary-icon svg {
+  width: 23px;
+  height: 23px;
+}
+.medicine-note > span svg,
+.guidance-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.login-brand > span {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+.login-brand > span svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 760px) {
+  .page-container,
+  .app-sidebar.is-collapsed ~ .page-container {
+    padding-top: 16px;
+  }
+  .account-meta { display: none; }
+  .account-avatar { display: grid; }
+  .form-field input,
+  .form-field select,
+  .form-field textarea,
+  .history-filter-field input,
+  .history-filter-field select,
+  .search-box input,
+  .category-select,
+  .login-card input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 620px) {
+  .stat-symbol {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 10px;
+  }
+  .stat-symbol svg {
+    width: 19px;
+    height: 19px;
+  }
+  .insight-icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+  .insight-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .stock-type-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .stock-type-icon svg {
+    width: 21px;
+    height: 21px;
+  }
+  .history-summary-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .history-summary-icon svg {
+    width: 20px;
+    height: 20px;
+  }
 }

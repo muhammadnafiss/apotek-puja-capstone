@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api.js";
+import { api, getUser } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ClipboardList } from "lucide-react";
 
 function today() {
   const date = new Date();
@@ -112,7 +112,9 @@ export default function HistoryPage() {
           className="history-summary"
           aria-label="Ringkasan riwayat transaksi"
         >
-          <div className="history-summary-icon">▤</div>
+          <div className="history-summary-icon" aria-hidden="true">
+            <ClipboardList size={22} />
+          </div>
           <div>
             <strong>Riwayat persediaan</strong>
             <p>
@@ -235,7 +237,24 @@ export default function HistoryPage() {
                           </span>
                         </td>
                         <td>{transaction.catatan || "—"}</td>
-                        <td>{transaction.user_id ?? "—"}</td>
+                        <td title={transaction.petugas_email || transaction.user_id || ""}>
+                          {(() => {
+                            const currentUser = getUser();
+                            const email =
+                              transaction.petugas_email ||
+                              (currentUser?.id && transaction.user_id === currentUser.id
+                                ? currentUser.email
+                                : null);
+                            if (email) {
+                              const [name] = email.split("@");
+                              return currentUser?.id && transaction.user_id === currentUser.id
+                                ? `${name} (Anda)`
+                                : name;
+                            }
+                            if (!transaction.user_id) return "Sistem";
+                            return `Petugas #${String(transaction.user_id).slice(0, 6)}`;
+                          })()}
+                        </td>
                       </tr>
                     );
                   })

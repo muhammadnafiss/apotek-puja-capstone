@@ -2,7 +2,22 @@ const BASE = import.meta.env.VITE_API_URL || '';
 
 export const getToken = () => localStorage.getItem('token');
 export const setToken = (t) => localStorage.setItem('token', t);
-export const clearToken = () => localStorage.removeItem('token');
+export const getUser = () => {
+  try {
+    const raw = localStorage.getItem('apotek_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+export const setUser = (user) => {
+  if (user) localStorage.setItem('apotek_user', JSON.stringify(user));
+  else localStorage.removeItem('apotek_user');
+};
+export const clearToken = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('apotek_user');
+};
 
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${BASE}/api${path}`, {
