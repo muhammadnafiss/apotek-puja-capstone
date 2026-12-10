@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pill, Eye, EyeOff, AlertCircle, ShieldCheck, LogIn } from 'lucide-react';
-import { api, setToken } from '../api.js';
+import { api, setToken, setUser } from '../api.js';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -21,6 +21,7 @@ export default function LoginPage() {
         body: { email: email.trim(), password },
       });
       setToken(data.token);
+      setUser(data.user || { email: email.trim() });
       navigate('/', { replace: true });
     } catch (err) {
       setError(err.message || 'Email atau kata sandi salah.');
