@@ -215,8 +215,13 @@ export default function DashboardPage() {
                           </div>
                           <div className="stock-track"><span style={{ width: `${ratio}%` }} /></div>
                           <div className="attention-item-foot">
-                            <span>Stok: <b>{formatNumber(current)} {item.satuan || 'unit'}</b></span>
-                            <span>Minimum: {formatNumber(minimum)}</span>
+                            <span>Stok: <b>{formatNumber(current)} {item.satuan || 'unit'}</b> · Min {formatNumber(minimum)}</span>
+                            <Link
+                              className="attention-restock-link"
+                              to={`/stok?obat_id=${item.id}&jenis=masuk`}
+                            >
+                              Catat masuk <ArrowRight size={12} aria-hidden="true" />
+                            </Link>
                           </div>
                           {predictionAvailable && typeof item.prediksi?.perkiraan_sisa_hari === 'number' && (
                             <div className="attention-prediction">
@@ -296,14 +301,22 @@ export default function DashboardPage() {
                     {attentionMedicines.length ? (
                       <div className="insight-chips">
                         {emptyMedicines.slice(0, 4).map((item) => (
-                          <span className="insight-chip is-habis" key={item.id}>
+                          <Link
+                            className="insight-chip is-habis"
+                            key={item.id}
+                            to={`/stok?obat_id=${item.id}&jenis=masuk`}
+                          >
                             {item.nama} · Habis
-                          </span>
+                          </Link>
                         ))}
                         {lowMedicines.slice(0, 4).map((item) => (
-                          <span className="insight-chip is-menipis" key={item.id}>
+                          <Link
+                            className="insight-chip is-menipis"
+                            key={item.id}
+                            to={`/stok?obat_id=${item.id}&jenis=masuk`}
+                          >
                             {item.nama} · Sisa {formatNumber(item.stok_saat_ini)}
-                          </span>
+                          </Link>
                         ))}
                       </div>
                     ) : (

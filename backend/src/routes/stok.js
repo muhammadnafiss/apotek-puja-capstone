@@ -29,7 +29,25 @@ router.get('/', async (req, res) => {
     return res.status(500).json({ message: 'Gagal memuat riwayat transaksi.' });
   }
 
-  return res.json({ transaksi: data, halaman, total: count });
+  let emailByUserId = {};
+  try {
+    const userIds = [...new Set((data || []).map((row) => row.user_id).filter(Boolean))];
+    if (userIds.length > 0 && db.auth?.admin?.listUsers) {
+      const { data: usersResult } = await db.auth.admin.listUsers({ perPage: 200 });
+      for (const u of usersResult?.users || []) {
+        if (u?.id && u?.email) emailByUserId[u.id] = u.email;
+      }
+    }
+  } catch (lookupErr) {
+    console.warn('Gagal mengambil email petugas:', lookupErr?.message);
+  }
+
+  const enriched = (data || []).map((row) => ({
+    ...row,
+    petugas_email: row.user_id ? emailByUserId[row.user_id] || null : null,
+  }));
+
+  return res.json({ transaksi: enriched, halaman, total: count });
 });
 
 // POST /api/stok

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { X } from 'lucide-react';
 
@@ -22,6 +22,44 @@ export default function AddMedicineModal({ onClose, onSuccess }) {
   const [tanggalEd, setTanggalEd] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+  const firstInputRef = useRef(null);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    firstInputRef.current?.focus();
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !submitting) {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused instanceof HTMLElement) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [onClose, submitting]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -49,14 +87,24 @@ export default function AddMedicineModal({ onClose, onSuccess }) {
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-medicine-title">
-      <div className="modal-card">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-medicine-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !submitting) {
+          onClose();
+        }
+      }}
+    >
+      <div className="modal-card" ref={dialogRef}>
         <div className="modal-header">
           <div>
             <h2 id="add-medicine-title">Tambah Obat Baru</h2>
             <p>Kode obat (OBT-xxx) dibuat otomatis oleh sistem.</p>
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Tutup">
+          <button type="button" className="modal-close" onClick={onClose} disabled={submitting} aria-label="Tutup">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -65,6 +113,7 @@ export default function AddMedicineModal({ onClose, onSuccess }) {
           <div className="form-field full-field">
             <label htmlFor="new-nama">Nama Obat <em>*</em></label>
             <input
+              ref={firstInputRef}
               id="new-nama"
               type="text"
               placeholder="Contoh: Paracetamol 500 mg"

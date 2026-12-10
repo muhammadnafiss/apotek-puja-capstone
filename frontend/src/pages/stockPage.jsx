@@ -1,6 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { api, clearToken } from "../api.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Info,
+  Pill,
+  Search,
+  X,
+} from "lucide-react";
+import { api } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
 
 function today() {
@@ -14,19 +25,25 @@ function formatNumber(value) {
 }
 
 export default function StockPage() {
-  const [type, setType] = useState("masuk");
+  const [searchParams] = useSearchParams();
+  const initialJenis = searchParams.get("jenis") === "keluar" ? "keluar" : "masuk";
+  const initialObatId = searchParams.get("obat_id") || "";
+
+  const [type, setType] = useState(initialJenis);
   const [medicines, setMedicines] = useState([]);
-  const [medicineId, setMedicineId] = useState("");
+  const [medicineId, setMedicineId] = useState(initialObatId);
+  const [medicineQuery, setMedicineQuery] = useState("");
+  const [comboOpen, setComboOpen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [transactionDate, setTransactionDate] = useState(today());
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
+  const comboRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +52,15 @@ export default function StockPage() {
         if (!active) return;
         const rows = Array.isArray(result) ? result : [];
         setMedicines(rows);
-        if (rows.length) setMedicineId(String(rows[0].id));
+        if (initialObatId) {
+          const matched = rows.find((item) => String(item.id) === String(initialObatId));
+          if (matched) {
+            setMedicineId(String(matched.id));
+            setMedicineQuery(matched.nama);
+          } else {
+            setMedicineId("");
+          }
+        }
       })
       .catch((error) => {
         if (active) setLoadError(error.message || "Gagal memuat daftar obat.");
@@ -46,12 +71,37 @@ export default function StockPage() {
     return () => {
       active = false;
     };
+  }, [initialObatId]);
+
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (comboRef.current && !comboRef.current.contains(event.target)) {
+        setComboOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
   const selectedMedicine = useMemo(
     () => medicines.find((item) => String(item.id) === medicineId),
     [medicines, medicineId],
   );
+
+  const filteredMedicines = useMemo(() => {
+    const keyword = medicineQuery.trim().toLowerCase();
+    if (!keyword || (selectedMedicine && keyword === selectedMedicine.nama.toLowerCase())) {
+      return medicines.slice(0, 30);
+    }
+    return medicines
+      .filter((item) =>
+        [item.nama, item.kode_obat, item.kategori, item.satuan]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(keyword)),
+      )
+      .slice(0, 30);
+  }, [medicines, medicineQuery, selectedMedicine]);
+
   const quantityNumber = Number(quantity);
   const quantityValid = Number.isInteger(quantityNumber) && quantityNumber > 0;
   const stock = Number(selectedMedicine?.stok_saat_ini) || 0;
@@ -61,11 +111,24 @@ export default function StockPage() {
     type === "masuk" && expiryDate && expiryDate < transactionDate;
   const canSubmitPreview = Boolean(
     selectedMedicine &&
-    quantityValid &&
-    !outgoingExceedsStock &&
-    !expiryInvalid &&
-    transactionDate,
+      quantityValid &&
+      !outgoingExceedsStock &&
+      !expiryInvalid &&
+      transactionDate,
   );
+
+  function selectMedicine(item) {
+    setMedicineId(String(item.id));
+    setMedicineQuery(item.nama);
+    setComboOpen(false);
+    setSaveError("");
+  }
+
+  function clearMedicineSelection() {
+    setMedicineId("");
+    setMedicineQuery("");
+    setComboOpen(true);
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -99,17 +162,15 @@ export default function StockPage() {
       setQuantity("");
       setExpiryDate("");
       setNotes("");
-      setSaveMessage(result.message || "Stok berhasil diperbarui.");
+      setSaveMessage(
+        result.message ||
+          `Stok ${selectedMedicine.nama} berhasil diperbarui (sisa ${formatNumber(result.sisa_stok)} ${selectedMedicine.satuan || "unit"}).`,
+      );
     } catch (error) {
       setSaveError(error.message || "Gagal menyimpan transaksi.");
     } finally {
       setSaving(false);
     }
-  }
-
-  function handleLogout() {
-    clearToken();
-    navigate("/login", { replace: true });
   }
 
   return (
@@ -127,7 +188,8 @@ export default function StockPage() {
             </p>
           </div>
           <Link className="stock-back-link" to="/obat">
-            ← Lihat daftar obat
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Lihat daftar obat</span>
           </Link>
         </section>
 
@@ -135,9 +197,12 @@ export default function StockPage() {
           <button
             type="button"
             className={type === "masuk" ? "active incoming" : ""}
+            aria-pressed={type === "masuk"}
             onClick={() => setType("masuk")}
           >
-            <span className="stock-type-icon">↓</span>
+            <span className="stock-type-icon" aria-hidden="true">
+              <ArrowDownLeft size={20} />
+            </span>
             <span>
               <b>Stok Masuk</b>
               <small>Catat obat yang diterima</small>
@@ -146,9 +211,12 @@ export default function StockPage() {
           <button
             type="button"
             className={type === "keluar" ? "active outgoing" : ""}
+            aria-pressed={type === "keluar"}
             onClick={() => setType("keluar")}
           >
-            <span className="stock-type-icon">↑</span>
+            <span className="stock-type-icon" aria-hidden="true">
+              <ArrowUpRight size={20} />
+            </span>
             <span>
               <b>Stok Keluar</b>
               <small>Catat obat yang digunakan atau terjual</small>
@@ -173,44 +241,145 @@ export default function StockPage() {
             </div>
 
             {loadError && (
-              <div className="dashboard-error" role="alert">
+              <div className="dashboard-error stock-banner-inset" role="alert">
                 <strong>Data obat tidak dapat dimuat.</strong>
                 <span>{loadError}</span>
               </div>
             )}
             {loading ? (
-              <div className="dashboard-loading">
+              <div className="dashboard-loading" role="status">
                 <span className="loading-spinner" /> Memuat pilihan obat...
               </div>
             ) : (
               <form className="stock-form" onSubmit={handleSubmit}>
                 {saveError && (
-                  <p className="field-error" role="alert">
-                    {saveError}
-                  </p>
+                  <div className="dashboard-error full-field" role="alert">
+                    <strong>Transaksi gagal disimpan.</strong>
+                    <span>{saveError}</span>
+                  </div>
                 )}
-                {saveMessage && <p role="status">{saveMessage}</p>}
-                <div className="form-field full-field">
-                  <label htmlFor="stock-medicine">
+                {saveMessage && (
+                  <div className="success-banner full-field" role="status">
+                    <span className="success-banner-text">
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>{saveMessage}</span>
+                    </span>
+                    <div className="success-banner-actions">
+                      <Link className="success-banner-link" to="/riwayat">
+                        Lihat di Riwayat <ArrowRight size={13} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setSaveMessage("")}
+                        aria-label="Tutup notifikasi"
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="form-field full-field" ref={comboRef}>
+                  <label htmlFor="stock-medicine-search">
                     Pilih Obat <em>*</em>
                   </label>
-                  <select
-                    id="stock-medicine"
-                    value={medicineId}
-                    onChange={(event) => setMedicineId(event.target.value)}
-                    required
-                  >
-                    {medicines.length === 0 && (
-                      <option value="">Belum ada obat tersedia</option>
+                  <div className="medicine-combobox">
+                    <div className="medicine-combobox-input-wrap">
+                      <span className="combobox-search-icon" aria-hidden="true">
+                        <Search size={15} />
+                      </span>
+                      <input
+                        id="stock-medicine-search"
+                        type="text"
+                        role="combobox"
+                        aria-expanded={comboOpen}
+                        aria-controls="stock-medicine-listbox"
+                        aria-autocomplete="list"
+                        placeholder={
+                          medicines.length === 0
+                            ? "Belum ada obat tersedia"
+                            : "Ketik nama atau kode obat..."
+                        }
+                        value={medicineQuery}
+                        disabled={medicines.length === 0}
+                        onFocus={() => setComboOpen(true)}
+                        onChange={(event) => {
+                          setMedicineQuery(event.target.value);
+                          setMedicineId("");
+                          setComboOpen(true);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setComboOpen(false);
+                          } else if (
+                            event.key === "Enter" &&
+                            comboOpen &&
+                            filteredMedicines.length === 1
+                          ) {
+                            event.preventDefault();
+                            selectMedicine(filteredMedicines[0]);
+                          }
+                        }}
+                      />
+                      {(medicineQuery || medicineId) && (
+                        <button
+                          type="button"
+                          className="combobox-clear"
+                          onClick={clearMedicineSelection}
+                          aria-label="Hapus pilihan obat"
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+
+                    {comboOpen && medicines.length > 0 && (
+                      <ul
+                        id="stock-medicine-listbox"
+                        className="medicine-combobox-list"
+                        role="listbox"
+                        aria-label="Daftar pilihan obat"
+                      >
+                        {filteredMedicines.length ? (
+                          filteredMedicines.map((item) => {
+                            const isSelected = String(item.id) === medicineId;
+                            return (
+                              <li
+                                key={item.id}
+                                role="option"
+                                aria-selected={isSelected}
+                              >
+                                <button
+                                  type="button"
+                                  className={`combobox-option ${isSelected ? "is-selected" : ""}`}
+                                  onClick={() => selectMedicine(item)}
+                                >
+                                  <span className="combobox-option-main">
+                                    <strong>{item.nama}</strong>
+                                    <small>
+                                      {item.kode_obat || `ID #${item.id}`} · {item.kategori || "Tanpa kategori"}
+                                    </small>
+                                  </span>
+                                  <span
+                                    className={`combobox-option-stock ${item.status === "habis" ? "is-empty" : ""}`}
+                                  >
+                                    Stok: {formatNumber(item.stok_saat_ini)}{" "}
+                                    {item.satuan || "unit"}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })
+                        ) : (
+                          <li className="combobox-empty">
+                            Tidak ada obat yang cocok dengan &ldquo;{medicineQuery}&rdquo;.
+                          </li>
+                        )}
+                      </ul>
                     )}
-                    {medicines.map((item) => (
-                      <option key={item.id} value={String(item.id)}>
-                        {item.nama} — Stok: {formatNumber(item.stok_saat_ini)}{" "}
-                        {item.satuan || "unit"}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedMedicine && (
+                  </div>
+
+                  {selectedMedicine ? (
                     <small className="field-hint">
                       Kategori: {selectedMedicine.kategori || "—"} · Stok saat
                       ini:{" "}
@@ -218,6 +387,10 @@ export default function StockPage() {
                         {formatNumber(stock)}{" "}
                         {selectedMedicine.satuan || "unit"}
                       </b>
+                    </small>
+                  ) : (
+                    <small className="field-hint">
+                      Cari dan pilih obat dari daftar sebelum mengisi jumlah transaksi.
                     </small>
                   )}
                 </div>
@@ -318,6 +491,7 @@ export default function StockPage() {
                       setExpiryDate("");
                       setNotes("");
                       setTransactionDate(today());
+                      setSaveError("");
                     }}
                   >
                     Reset Form
@@ -327,8 +501,8 @@ export default function StockPage() {
                     className="stock-submit-button"
                     disabled={!canSubmitPreview || saving}
                   >
-                    {saving ? "Menyimpan..." : "Simpan Transaksi"}{" "}
-                    <span aria-hidden="true">→</span>
+                    <span>{saving ? "Menyimpan..." : "Simpan Transaksi"}</span>
+                    <ArrowRight size={15} aria-hidden="true" />
                   </button>
                 </div>
               </form>
@@ -346,7 +520,9 @@ export default function StockPage() {
               {selectedMedicine ? (
                 <>
                   <div className="preview-medicine">
-                    <span className="preview-medicine-icon">✚</span>
+                    <span className="preview-medicine-icon" aria-hidden="true">
+                      <Pill size={18} />
+                    </span>
                     <div>
                       <b>{selectedMedicine.nama}</b>
                       <small>
@@ -399,7 +575,9 @@ export default function StockPage() {
             </section>
 
             <section className="stock-guidance-card">
-              <span className="guidance-icon">ⓘ</span>
+              <span className="guidance-icon" aria-hidden="true">
+                <Info size={18} />
+              </span>
               <div>
                 <b>Perhatikan sebelum menyimpan</b>
                 <ul>
@@ -412,14 +590,6 @@ export default function StockPage() {
                 </ul>
               </div>
             </section>
-            <div className="stock-integration-note">
-              <b>Integrasi transaksi</b>
-              <p>
-                Formulir dan validasi tampilan sudah disiapkan. Proses
-                penyimpanan transaksi akan dihubungkan setelah kontrak endpoint
-                backend dikonfirmasi.
-              </p>
-            </div>
           </aside>
         </div>
       </main>
