@@ -239,6 +239,8 @@ button { cursor: pointer; }
 .search-box { width: min(430px, 100%); height: 39px; padding: 0 11px; display: flex; align-items: center; gap: 9px; border: 1px solid #e7ece9; border-radius: 8px; color: #84908a; background: #fff; }
 .search-box > span { font-size: 20px; line-height: 1; }
 .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; color: #26352f; background: transparent; font-size: 11px; }
+.search-box input[type="search"]::-webkit-search-cancel-button,
+.search-box input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 .search-box input::placeholder { color: #a0aaa5; }
 .search-box button { border: 0; color: #75817b; background: transparent; font-size: 18px; }
 .table-scroll { overflow-x: auto; }
@@ -1292,10 +1294,15 @@ table th {
 .form-field select,
 .form-field textarea,
 .history-filter-field input,
-.history-filter-field select,
-.category-select {
+.history-filter-field select {
   font-size: 14px;
   min-height: 42px;
+}
+.category-select {
+  height: 40px;
+  min-height: 40px;
+  line-height: 38px;
+  font-size: 13px;
 }
 .form-field input::placeholder,
 .form-field textarea::placeholder,
