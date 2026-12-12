@@ -91,15 +91,13 @@ export default function StockPage() {
   const filteredMedicines = useMemo(() => {
     const keyword = medicineQuery.trim().toLowerCase();
     if (!keyword || (selectedMedicine && keyword === selectedMedicine.nama.toLowerCase())) {
-      return medicines.slice(0, 30);
+      return medicines;
     }
-    return medicines
-      .filter((item) =>
-        [item.nama, item.kode_obat, item.kategori, item.satuan]
-          .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(keyword)),
-      )
-      .slice(0, 30);
+    return medicines.filter((item) =>
+      [item.nama, item.kode_obat, item.kategori, item.satuan]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(keyword)),
+    );
   }, [medicines, medicineQuery, selectedMedicine]);
 
   const quantityNumber = Number(quantity);
