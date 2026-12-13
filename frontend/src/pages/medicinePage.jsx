@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, getCachedData, invalidateCache, setCachedData } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import AddMedicineModal from '../components/AddMedicineModal.jsx';
-import { RefreshCw, Plus, Search, X, Info, CheckCircle2, AlertTriangle, ArrowDownLeft } from 'lucide-react';
+import EditMedicineModal from '../components/EditMedicineModal.jsx';
+import { RefreshCw, Plus, Search, X, Info, CheckCircle2, AlertTriangle, ArrowDownLeft, Pencil } from 'lucide-react';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -35,10 +36,43 @@ function getExpiryInfo(tanggalEd) {
   return { level: 'ok', days: diffDays, label: formatted, badge: null };
 }
 
-function StatusBadge({ status }) {
+function resolveMedicineStatus(item, expiry) {
+  const stok = Number(item.stok_saat_ini) || 0;
+  const min = Number(item.stok_minimum) || 0;
+  if (stok <= 0) return 'habis';
+  if (expiry.level === 'expired') return 'kedaluwarsa';
+  if (stok <= min) return 'menipis';
+  return 'aman';
+}
+
+function StatusBadge({ status, hampirKedaluwarsa = false, sisaHariEd = null }) {
   const normalized = String(status || '').toLowerCase();
-  const label = normalized === 'aman' ? 'Aman' : normalized === 'menipis' ? 'Menipis' : normalized === 'habis' ? 'Habis' : 'Tidak diketahui';
-  return <span className={`status status-${normalized}`}>{label}</span>;
+  const label =
+    normalized === 'aman'
+      ? 'Aman'
+      : normalized === 'menipis'
+        ? 'Menipis'
+        : normalized === 'habis'
+          ? 'Habis'
+          : normalized === 'kedaluwarsa'
+            ? 'Kedaluwarsa'
+            : 'Tidak diketahui';
+
+  const warningTitle =
+    typeof sisaHariEd === 'number'
+      ? `Hampir kedaluwarsa (${sisaHariEd === 0 ? 'ED hari ini' : `ED ${sisaHariEd} hari lagi`})`
+      : 'Hampir kedaluwarsa (ED ≤ 90 hari)';
+
+  return (
+    <span className="status-wrap">
+      <span className={`status status-${normalized}`}>{label}</span>
+      {hampirKedaluwarsa && normalized !== 'kedaluwarsa' && normalized !== 'habis' && (
+        <span className="status-ed-warning" title={warningTitle} aria-label={warningTitle}>
+          <AlertTriangle size={15} aria-hidden="true" />
+        </span>
+      )}
+    </span>
+  );
 }
 
 const KATEGORI_BAKU = [
@@ -51,15 +85,23 @@ const KATEGORI_BAKU = [
 ];
 
 export default function MedicinePage() {
+  const [searchParams] = useSearchParams();
+  const initialStatus = ['semua', 'aman', 'menipis', 'habis', 'kedaluwarsa', 'ed_risiko'].includes(
+    searchParams.get('status'),
+  )
+    ? searchParams.get('status')
+    : 'semua';
+
   const initialCache = getCachedData('medicines');
   const [medicines, setMedicines] = useState(initialCache?.medicines ?? []);
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('semua');
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [categoryFilter, setCategoryFilter] = useState('semua');
   const [loading, setLoading] = useState(!initialCache);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingMedicine, setEditingMedicine] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
 
   const loadMedicines = useCallback(async ({ force = false } = {}) => {
@@ -84,35 +126,48 @@ export default function MedicinePage() {
     loadMedicines();
   }, [loadMedicines]);
 
+  const normalizedMedicines = useMemo(
+    () =>
+      medicines.map((item) => {
+        const expiry = getExpiryInfo(item.tanggal_ed);
+        const computedStatus = resolveMedicineStatus(item, expiry);
+        const hampirEd =
+          (Number(item.stok_saat_ini) || 0) > 0 && expiry.level === 'soon';
+        return {
+          ...item,
+          status: computedStatus,
+          _expiry: expiry,
+          hampir_kedaluwarsa: hampirEd,
+          sisa_hari_ed: expiry.days,
+        };
+      }),
+    [medicines],
+  );
+
   const searchedMedicines = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('id-ID');
-    return medicines.filter((item) => {
+    return normalizedMedicines.filter((item) => {
       if (categoryFilter !== 'semua' && item.kategori !== categoryFilter) return false;
       if (!term) return true;
       return [item.nama, item.kode_obat, item.kategori, item.satuan, item.status]
         .some((val) => String(val ?? '').toLocaleLowerCase('id-ID').includes(term));
     });
-  }, [medicines, query, categoryFilter]);
+  }, [normalizedMedicines, query, categoryFilter]);
 
   const counts = useMemo(() => ({
     semua: searchedMedicines.length,
     aman: searchedMedicines.filter((item) => item.status === 'aman').length,
     menipis: searchedMedicines.filter((item) => item.status === 'menipis').length,
     habis: searchedMedicines.filter((item) => item.status === 'habis').length,
-    ed_risiko: searchedMedicines.filter((item) => {
-      const info = getExpiryInfo(item.tanggal_ed);
-      return info.level === 'expired' || info.level === 'soon';
-    }).length,
+    kedaluwarsa: searchedMedicines.filter((item) => item.status === 'kedaluwarsa').length,
+    ed_risiko: searchedMedicines.filter((item) => item._expiry.level === 'expired' || item._expiry.level === 'soon').length,
   }), [searchedMedicines]);
 
   const filteredMedicines = useMemo(() => {
     if (statusFilter === 'semua') return searchedMedicines;
     if (statusFilter === 'ed_risiko') {
       return searchedMedicines
-        .filter((item) => {
-          const info = getExpiryInfo(item.tanggal_ed);
-          return info.level === 'expired' || info.level === 'soon';
-        })
+        .filter((item) => item._expiry.level === 'expired' || item._expiry.level === 'soon')
         .sort((a, b) => (a.tanggal_ed || '').localeCompare(b.tanggal_ed || ''));
     }
     return searchedMedicines.filter((item) => item.status === statusFilter);
@@ -150,7 +205,7 @@ export default function MedicinePage() {
           </div>
         )}
 
-        <section className="medicine-summary" aria-label="Ringkasan status obat">
+        <section className={`medicine-summary ${counts.kedaluwarsa > 0 ? 'has-expired' : ''}`} aria-label="Ringkasan status obat">
           <div className="medicine-summary-item is-all">
             <span className="summary-metric"><span className="summary-dot all" /><b>{formatNumber(counts.semua)}</b></span>
             <span className="summary-label">Total jenis obat</span>
@@ -167,6 +222,12 @@ export default function MedicinePage() {
             <span className="summary-metric"><span className="summary-dot empty" /><b>{formatNumber(counts.habis)}</b></span>
             <span className="summary-label">Stok habis</span>
           </div>
+          {counts.kedaluwarsa > 0 && (
+            <div className="medicine-summary-item is-expired">
+              <span className="summary-metric"><span className="summary-dot expired" /><b>{formatNumber(counts.kedaluwarsa)}</b></span>
+              <span className="summary-label">Kedaluwarsa</span>
+            </div>
+          )}
         </section>
 
         <section className="panel medicine-catalog-panel">
@@ -196,6 +257,7 @@ export default function MedicinePage() {
             <button className={`filter-button tone-aman ${statusFilter === 'aman' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('aman')}>Aman <span>{counts.aman}</span></button>
             <button className={`filter-button tone-menipis ${statusFilter === 'menipis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('menipis')}>Menipis <span>{counts.menipis}</span></button>
             <button className={`filter-button tone-habis ${statusFilter === 'habis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('habis')}>Habis <span>{counts.habis}</span></button>
+            <button className={`filter-button tone-kedaluwarsa ${statusFilter === 'kedaluwarsa' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('kedaluwarsa')}>Kedaluwarsa <span>{counts.kedaluwarsa}</span></button>
             <button
               className={`filter-button ${counts.ed_risiko > 0 ? 'has-alert' : ''} ${statusFilter === 'ed_risiko' ? 'selected' : ''}`}
               type="button"
@@ -217,7 +279,7 @@ export default function MedicinePage() {
                   <thead><tr><th>NAMA OBAT</th><th>KATEGORI</th><th>STOK SAAT INI</th><th>STOK MINIMUM</th><th>TANGGAL KEDALUWARSA</th><th>STATUS</th><th>AKSI</th></tr></thead>
                   <tbody>
                     {filteredMedicines.length ? filteredMedicines.map((item) => {
-                      const expiry = getExpiryInfo(item.tanggal_ed);
+                      const expiry = item._expiry;
                       return (
                         <tr key={item.id}>
                           <td className="medicine-name-cell"><strong>{item.nama}</strong><small>{item.kode_obat || `ID Obat: ${item.id}`}</small></td>
@@ -236,15 +298,35 @@ export default function MedicinePage() {
                               )}
                             </div>
                           </td>
-                          <td><StatusBadge status={item.status} /></td>
                           <td>
-                            <Link
-                              className="row-stock-link"
-                              to={`/stok?obat_id=${item.id}&jenis=${item.status === 'aman' ? 'keluar' : 'masuk'}`}
-                            >
-                              <ArrowDownLeft size={13} aria-hidden="true" />
-                              Catat stok
-                            </Link>
+                            <StatusBadge
+                              status={item.status}
+                              hampirKedaluwarsa={item.hampir_kedaluwarsa}
+                              sisaHariEd={item.sisa_hari_ed}
+                            />
+                          </td>
+                          <td>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="row-edit-button"
+                                onClick={() => {
+                                  setSuccessMsg('');
+                                  setEditingMedicine(item);
+                                }}
+                              >
+                                <Pencil size={13} aria-hidden="true" />
+                                Edit
+                              </button>
+                              <Link
+                                className="row-stock-link"
+                                to={`/stok?obat_id=${item.id}&jenis=${item.status === 'kedaluwarsa' ? 'kedaluwarsa' : item.status === 'aman' ? 'keluar' : 'masuk'}`}
+                                title={item.status === 'kedaluwarsa' ? 'Catat penarikan obat kedaluwarsa' : 'Catat perubahan stok'}
+                              >
+                                <ArrowDownLeft size={13} aria-hidden="true" />
+                                {item.status === 'kedaluwarsa' ? 'Tarik ED' : 'Stok'}
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -278,6 +360,28 @@ export default function MedicinePage() {
             setSuccessMsg(msg);
             invalidateCache(['dashboard', 'medicines']);
             loadMedicines({ force: true });
+          }}
+        />
+      )}
+      {editingMedicine && (
+        <EditMedicineModal
+          medicine={editingMedicine}
+          onClose={() => setEditingMedicine(null)}
+          onSuccess={(msg, updatedObat) => {
+            setSuccessMsg(msg);
+            if (updatedObat) {
+              setMedicines((current) => {
+                const next = current
+                  .map((m) => (m.id === updatedObat.id ? { ...m, ...updatedObat } : m))
+                  .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+                setCachedData('medicines', { medicines: next, lastUpdated: new Date() });
+                return next;
+              });
+              invalidateCache('dashboard');
+            } else {
+              invalidateCache(['dashboard', 'medicines']);
+              loadMedicines({ force: true });
+            }
           }}
         />
       )}

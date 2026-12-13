@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowLeft,
   ArrowRight,
@@ -24,22 +25,39 @@ function formatNumber(value) {
   return new Intl.NumberFormat("id-ID").format(Number(value) || 0);
 }
 
+function isMedicineExpired(item, todayStr = today()) {
+  const stok = Number(item?.stok_saat_ini) || 0;
+  if (stok <= 0 || !item?.tanggal_ed) return false;
+  return String(item.tanggal_ed).slice(0, 10) < todayStr;
+}
+
 export default function StockPage() {
   const [searchParams] = useSearchParams();
-  const initialJenis = searchParams.get("jenis") === "keluar" ? "keluar" : "masuk";
+  const rawJenis = searchParams.get("jenis");
+  const initialJenis =
+    rawJenis === "keluar" || rawJenis === "kedaluwarsa" ? rawJenis : "masuk";
   const initialObatId = searchParams.get("obat_id") || "";
 
   const cachedMedicines = getCachedData("medicines")?.medicines ?? null;
-  const initialMatched = initialObatId && cachedMedicines
-    ? cachedMedicines.find((item) => String(item.id) === String(initialObatId))
-    : null;
+  const initialMatched =
+    initialObatId && cachedMedicines
+      ? cachedMedicines.find((item) => String(item.id) === String(initialObatId))
+      : null;
 
   const [type, setType] = useState(initialJenis);
   const [medicines, setMedicines] = useState(cachedMedicines ?? []);
-  const [medicineId, setMedicineId] = useState(initialMatched ? String(initialMatched.id) : initialObatId);
-  const [medicineQuery, setMedicineQuery] = useState(initialMatched ? initialMatched.nama : "");
+  const [medicineId, setMedicineId] = useState(
+    initialMatched ? String(initialMatched.id) : initialObatId,
+  );
+  const [medicineQuery, setMedicineQuery] = useState(
+    initialMatched ? initialMatched.nama : "",
+  );
   const [comboOpen, setComboOpen] = useState(false);
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState(() =>
+    initialJenis === "kedaluwarsa" && initialMatched
+      ? String(Number(initialMatched.stok_saat_ini) || "")
+      : "",
+  );
   const [transactionDate, setTransactionDate] = useState(today());
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
@@ -55,10 +73,15 @@ export default function StockPage() {
     if (cached?.medicines) {
       setMedicines(cached.medicines);
       if (initialObatId) {
-        const matched = cached.medicines.find((item) => String(item.id) === String(initialObatId));
+        const matched = cached.medicines.find(
+          (item) => String(item.id) === String(initialObatId),
+        );
         if (matched) {
           setMedicineId(String(matched.id));
           setMedicineQuery(matched.nama);
+          if (initialJenis === "kedaluwarsa") {
+            setQuantity(String(Number(matched.stok_saat_ini) || ""));
+          }
         } else {
           setMedicineId("");
         }
@@ -75,10 +98,15 @@ export default function StockPage() {
         setMedicines(rows);
         setCachedData("medicines", { medicines: rows, lastUpdated: new Date() });
         if (initialObatId) {
-          const matched = rows.find((item) => String(item.id) === String(initialObatId));
+          const matched = rows.find(
+            (item) => String(item.id) === String(initialObatId),
+          );
           if (matched) {
             setMedicineId(String(matched.id));
             setMedicineQuery(matched.nama);
+            if (initialJenis === "kedaluwarsa") {
+              setQuantity(String(Number(matched.stok_saat_ini) || ""));
+            }
           } else {
             setMedicineId("");
           }
@@ -93,7 +121,7 @@ export default function StockPage() {
     return () => {
       active = false;
     };
-  }, [initialObatId]);
+  }, [initialObatId, initialJenis]);
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -105,28 +133,47 @@ export default function StockPage() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+  const todayStr = today();
+  const isOutgoingMode = type === "keluar" || type === "kedaluwarsa";
+
+  const expiredMedicines = useMemo(
+    () => medicines.filter((item) => isMedicineExpired(item, todayStr)),
+    [medicines, todayStr],
+  );
+
+  const selectableMedicines = useMemo(() => {
+    if (type === "kedaluwarsa") return expiredMedicines;
+    if (type === "keluar") {
+      return medicines.filter((item) => !isMedicineExpired(item, todayStr));
+    }
+    return medicines;
+  }, [medicines, expiredMedicines, type, todayStr]);
+
   const selectedMedicine = useMemo(
-    () => medicines.find((item) => String(item.id) === medicineId),
-    [medicines, medicineId],
+    () => selectableMedicines.find((item) => String(item.id) === medicineId),
+    [selectableMedicines, medicineId],
   );
 
   const filteredMedicines = useMemo(() => {
     const keyword = medicineQuery.trim().toLowerCase();
-    if (!keyword || (selectedMedicine && keyword === selectedMedicine.nama.toLowerCase())) {
-      return medicines;
+    if (
+      !keyword ||
+      (selectedMedicine && keyword === selectedMedicine.nama.toLowerCase())
+    ) {
+      return selectableMedicines;
     }
-    return medicines.filter((item) =>
+    return selectableMedicines.filter((item) =>
       [item.nama, item.kode_obat, item.kategori, item.satuan]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(keyword)),
     );
-  }, [medicines, medicineQuery, selectedMedicine]);
+  }, [selectableMedicines, medicineQuery, selectedMedicine]);
 
   const quantityNumber = Number(quantity);
   const quantityValid = Number.isInteger(quantityNumber) && quantityNumber > 0;
   const stock = Number(selectedMedicine?.stok_saat_ini) || 0;
   const outgoingExceedsStock =
-    type === "keluar" && quantityValid && quantityNumber > stock;
+    isOutgoingMode && quantityValid && quantityNumber > stock;
   const expiryInvalid =
     type === "masuk" && expiryDate && expiryDate < transactionDate;
   const canSubmitPreview = Boolean(
@@ -137,9 +184,33 @@ export default function StockPage() {
       transactionDate,
   );
 
+  function switchType(nextType) {
+    setType(nextType);
+    setSaveError("");
+    setSaveMessage("");
+    setComboOpen(false);
+
+    // Kosongkan pilihan bila obat yang terpilih tidak cocok dengan mode baru
+    const currentItem = medicines.find((item) => String(item.id) === medicineId);
+    const expired = currentItem ? isMedicineExpired(currentItem, todayStr) : false;
+    if (
+      (nextType === "kedaluwarsa" && !expired) ||
+      (nextType === "keluar" && expired)
+    ) {
+      setMedicineId("");
+      setMedicineQuery("");
+      setQuantity("");
+    } else if (nextType === "kedaluwarsa" && currentItem && expired) {
+      setQuantity(String(Number(currentItem.stok_saat_ini) || ""));
+    }
+  }
+
   function selectMedicine(item) {
     setMedicineId(String(item.id));
     setMedicineQuery(item.nama);
+    if (type === "kedaluwarsa") {
+      setQuantity(String(Number(item.stok_saat_ini) || ""));
+    }
     setComboOpen(false);
     setSaveError("");
   }
@@ -147,6 +218,7 @@ export default function StockPage() {
   function clearMedicineSelection() {
     setMedicineId("");
     setMedicineQuery("");
+    if (type === "kedaluwarsa") setQuantity("");
     setComboOpen(true);
   }
 
@@ -159,35 +231,57 @@ export default function StockPage() {
     setSaveError("");
     setSaveMessage("");
 
+    const apiJenis = type === "masuk" ? "masuk" : "keluar";
+    const finalNotes =
+      type === "kedaluwarsa"
+        ? notes.trim() || "Penarikan / pemusnahan obat kedaluwarsa"
+        : notes.trim() || null;
+
     try {
       const result = await api("/stok", {
         method: "POST",
         body: {
           obat_id: selectedMedicine.id,
-          jenis: type,
+          jenis: apiJenis,
           jumlah: quantityNumber,
           tanggal_transaksi: transactionDate,
           tanggal_expired: type === "masuk" ? expiryDate || null : null,
-          catatan: notes.trim() || null,
+          catatan: finalNotes,
         },
       });
 
       setMedicines((current) => {
         const updated = current.map((item) =>
           item.id === selectedMedicine.id
-            ? { ...item, stok_saat_ini: result.sisa_stok }
+            ? {
+                ...item,
+                stok_saat_ini: result.sisa_stok,
+                ...(type === "masuk" && expiryDate
+                  ? { tanggal_ed: expiryDate }
+                  : {}),
+              }
             : item,
         );
-        setCachedData("medicines", { medicines: updated, lastUpdated: new Date() });
+        setCachedData("medicines", {
+          medicines: updated,
+          lastUpdated: new Date(),
+        });
         return updated;
       });
       invalidateCache(["dashboard", "history"]);
+
+      if (type === "kedaluwarsa" && Number(result.sisa_stok) <= 0) {
+        setMedicineId("");
+        setMedicineQuery("");
+      }
       setQuantity("");
       setExpiryDate("");
       setNotes("");
       setSaveMessage(
-        result.message ||
-          `Stok ${selectedMedicine.nama} berhasil diperbarui (sisa ${formatNumber(result.sisa_stok)} ${selectedMedicine.satuan || "unit"}).`,
+        type === "kedaluwarsa"
+          ? `Penarikan obat kedaluwarsa ${selectedMedicine.nama} berhasil dicatat (sisa ${formatNumber(result.sisa_stok)} ${selectedMedicine.satuan || "unit"}).`
+          : result.message ||
+              `Stok ${selectedMedicine.nama} berhasil diperbarui (sisa ${formatNumber(result.sisa_stok)} ${selectedMedicine.satuan || "unit"}).`,
       );
     } catch (error) {
       setSaveError(error.message || "Gagal menyimpan transaksi.");
@@ -216,12 +310,15 @@ export default function StockPage() {
           </Link>
         </section>
 
-        <section className="stock-type-switch" aria-label="Jenis transaksi">
+        <section
+          className="stock-type-switch stock-type-switch-3"
+          aria-label="Jenis transaksi"
+        >
           <button
             type="button"
             className={type === "masuk" ? "active incoming" : ""}
             aria-pressed={type === "masuk"}
-            onClick={() => setType("masuk")}
+            onClick={() => switchType("masuk")}
           >
             <span className="stock-type-icon" aria-hidden="true">
               <ArrowDownLeft size={20} />
@@ -235,7 +332,7 @@ export default function StockPage() {
             type="button"
             className={type === "keluar" ? "active outgoing" : ""}
             aria-pressed={type === "keluar"}
-            onClick={() => setType("keluar")}
+            onClick={() => switchType("keluar")}
           >
             <span className="stock-type-icon" aria-hidden="true">
               <ArrowUpRight size={20} />
@@ -243,6 +340,27 @@ export default function StockPage() {
             <span>
               <b>Stok Keluar</b>
               <small>Catat obat yang digunakan atau terjual</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={type === "kedaluwarsa" ? "active expired" : ""}
+            aria-pressed={type === "kedaluwarsa"}
+            onClick={() => switchType("kedaluwarsa")}
+          >
+            <span className="stock-type-icon" aria-hidden="true">
+              <AlertTriangle size={20} />
+            </span>
+            <span>
+              <b className="stock-type-title-row">
+                Obat Kedaluwarsa
+                {expiredMedicines.length > 0 && (
+                  <span className="expired-count-pill">
+                    {expiredMedicines.length}
+                  </span>
+                )}
+              </b>
+              <small>Tarik &amp; musnahkan obat lewat ED</small>
             </span>
           </button>
         </section>
@@ -254,12 +372,22 @@ export default function StockPage() {
                 <h2>
                   {type === "masuk"
                     ? "Formulir Stok Masuk"
-                    : "Formulir Stok Keluar"}
+                    : type === "kedaluwarsa"
+                      ? "Kelola Obat Kedaluwarsa"
+                      : "Formulir Stok Keluar"}
                 </h2>
-                <p>Lengkapi informasi transaksi di bawah ini.</p>
+                <p>
+                  {type === "kedaluwarsa"
+                    ? "Pilih obat yang sudah lewat tanggal kedaluwarsa untuk ditarik dari rak."
+                    : "Lengkapi informasi transaksi di bawah ini."}
+                </p>
               </div>
               <span className={`transaction-chip ${type}`}>
-                {type === "masuk" ? "PENAMBAHAN" : "PENGURANGAN"}
+                {type === "masuk"
+                  ? "PENAMBAHAN"
+                  : type === "kedaluwarsa"
+                    ? "PENARIKAN ED"
+                    : "PENGURANGAN"}
               </span>
             </div>
 
@@ -289,7 +417,8 @@ export default function StockPage() {
                     </span>
                     <div className="success-banner-actions">
                       <Link className="success-banner-link" to="/riwayat">
-                        Lihat di Riwayat <ArrowRight size={13} aria-hidden="true" />
+                        Lihat di Riwayat{" "}
+                        <ArrowRight size={13} aria-hidden="true" />
                       </Link>
                       <button
                         type="button"
@@ -304,11 +433,17 @@ export default function StockPage() {
 
                 <div className="form-field full-field" ref={comboRef}>
                   <label htmlFor="stock-medicine-search">
-                    Pilih Obat <em>*</em>
+                    {type === "kedaluwarsa"
+                      ? "Pilih Obat Kedaluwarsa"
+                      : "Pilih Obat"}{" "}
+                    <em>*</em>
                   </label>
                   <div className="medicine-combobox">
                     <div className="medicine-combobox-input-wrap">
-                      <span className="combobox-search-icon" aria-hidden="true">
+                      <span
+                        className="combobox-search-icon"
+                        aria-hidden="true"
+                      >
                         <Search size={15} />
                       </span>
                       <input
@@ -319,12 +454,16 @@ export default function StockPage() {
                         aria-controls="stock-medicine-listbox"
                         aria-autocomplete="list"
                         placeholder={
-                          medicines.length === 0
-                            ? "Belum ada obat tersedia"
-                            : "Ketik nama atau kode obat..."
+                          selectableMedicines.length === 0
+                            ? type === "kedaluwarsa"
+                              ? "Tidak ada obat kedaluwarsa saat ini"
+                              : "Belum ada obat tersedia"
+                            : type === "kedaluwarsa"
+                              ? "Pilih obat yang sudah kedaluwarsa..."
+                              : "Ketik nama atau kode obat..."
                         }
                         value={medicineQuery}
-                        disabled={medicines.length === 0}
+                        disabled={selectableMedicines.length === 0}
                         onFocus={() => setComboOpen(true)}
                         onChange={(event) => {
                           setMedicineQuery(event.target.value);
@@ -356,7 +495,7 @@ export default function StockPage() {
                       )}
                     </div>
 
-                    {comboOpen && medicines.length > 0 && (
+                    {comboOpen && selectableMedicines.length > 0 && (
                       <ul
                         id="stock-medicine-listbox"
                         className="medicine-combobox-list"
@@ -380,11 +519,14 @@ export default function StockPage() {
                                   <span className="combobox-option-main">
                                     <strong>{item.nama}</strong>
                                     <small>
-                                      {item.kode_obat || `ID #${item.id}`} · {item.kategori || "Tanpa kategori"}
+                                      {item.kode_obat || `ID #${item.id}`} ·{" "}
+                                      {type === "kedaluwarsa" && item.tanggal_ed
+                                        ? `ED: ${item.tanggal_ed}`
+                                        : item.kategori || "Tanpa kategori"}
                                     </small>
                                   </span>
                                   <span
-                                    className={`combobox-option-stock ${item.status === "habis" ? "is-empty" : ""}`}
+                                    className={`combobox-option-stock ${item.status === "habis" || type === "kedaluwarsa" ? "is-empty" : ""}`}
                                   >
                                     Stok: {formatNumber(item.stok_saat_ini)}{" "}
                                     {item.satuan || "unit"}
@@ -395,7 +537,8 @@ export default function StockPage() {
                           })
                         ) : (
                           <li className="combobox-empty">
-                            Tidak ada obat yang cocok dengan &ldquo;{medicineQuery}&rdquo;.
+                            Tidak ada obat yang cocok dengan &ldquo;
+                            {medicineQuery}&rdquo;.
                           </li>
                         )}
                       </ul>
@@ -404,6 +547,9 @@ export default function StockPage() {
 
                   {selectedMedicine ? (
                     <small className="field-hint">
+                      {type === "kedaluwarsa" && selectedMedicine.tanggal_ed
+                        ? `ED: ${selectedMedicine.tanggal_ed} · `
+                        : ""}
                       Kategori: {selectedMedicine.kategori || "—"} · Stok saat
                       ini:{" "}
                       <b>
@@ -413,14 +559,23 @@ export default function StockPage() {
                     </small>
                   ) : (
                     <small className="field-hint">
-                      Cari dan pilih obat dari daftar sebelum mengisi jumlah transaksi.
+                      {type === "kedaluwarsa"
+                        ? selectableMedicines.length === 0
+                          ? "Semua stok obat yang tersedia belum melewati tanggal kedaluwarsa."
+                          : "Hanya obat yang sudah melewati tanggal kedaluwarsa yang tampil di sini."
+                        : "Cari dan pilih obat dari daftar sebelum mengisi jumlah transaksi."}
                     </small>
                   )}
                 </div>
 
                 <div className="form-field">
                   <label htmlFor="stock-quantity">
-                    Jumlah {type === "masuk" ? "Masuk" : "Keluar"} <em>*</em>
+                    {type === "masuk"
+                      ? "Jumlah Masuk"
+                      : type === "kedaluwarsa"
+                        ? "Jumlah Ditarik"
+                        : "Jumlah Keluar"}{" "}
+                    <em>*</em>
                   </label>
                   <div className="quantity-input-wrap">
                     <input
@@ -443,9 +598,8 @@ export default function StockPage() {
                   )}
                   {outgoingExceedsStock && (
                     <small className="field-error">
-                      Jumlah keluar melebihi stok tersedia (
-                      {formatNumber(stock)} {selectedMedicine?.satuan || "unit"}
-                      ).
+                      Jumlah melebihi stok tersedia ({formatNumber(stock)}{" "}
+                      {selectedMedicine?.satuan || "unit"}).
                     </small>
                   )}
                 </div>
@@ -495,13 +649,17 @@ export default function StockPage() {
                     placeholder={
                       type === "masuk"
                         ? "Contoh: Pembelian atau penerimaan stok..."
-                        : "Contoh: Penggunaan atau penjualan stok..."
+                        : type === "kedaluwarsa"
+                          ? "Default: Penarikan / pemusnahan obat kedaluwarsa"
+                          : "Contoh: Penggunaan atau penjualan stok..."
                     }
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
                   />
                   <small className="field-hint">
-                    Tambahkan catatan singkat jika diperlukan.
+                    {type === "kedaluwarsa"
+                      ? "Jika dikosongkan, otomatis tercatat sebagai Penarikan / pemusnahan obat kedaluwarsa."
+                      : "Tambahkan catatan singkat jika diperlukan."}
                   </small>
                 </div>
 
@@ -521,10 +679,16 @@ export default function StockPage() {
                   </button>
                   <button
                     type="submit"
-                    className="stock-submit-button"
+                    className={`stock-submit-button ${type === "kedaluwarsa" ? "is-expired-submit" : ""}`}
                     disabled={!canSubmitPreview || saving}
                   >
-                    <span>{saving ? "Menyimpan..." : "Simpan Transaksi"}</span>
+                    <span>
+                      {saving
+                        ? "Menyimpan..."
+                        : type === "kedaluwarsa"
+                          ? "Simpan Penarikan ED"
+                          : "Simpan Transaksi"}
+                    </span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </button>
                 </div>
@@ -561,7 +725,11 @@ export default function StockPage() {
                   </div>
                   <div className="preview-row">
                     <span>
-                      {type === "masuk" ? "Penambahan" : "Pengurangan"}
+                      {type === "masuk"
+                        ? "Penambahan"
+                        : type === "kedaluwarsa"
+                          ? "Penarikan ED"
+                          : "Pengurangan"}
                     </span>
                     <b
                       className={
@@ -592,7 +760,9 @@ export default function StockPage() {
                 </>
               ) : (
                 <p className="preview-empty">
-                  Pilih obat untuk melihat ringkasan perubahan stok.
+                  {type === "kedaluwarsa"
+                    ? "Pilih obat kedaluwarsa untuk melihat ringkasan penarikan."
+                    : "Pilih obat untuk melihat ringkasan perubahan stok."}
                 </p>
               )}
             </section>
@@ -608,8 +778,8 @@ export default function StockPage() {
                 <li>Pastikan obat dan jumlah transaksi sudah benar.</li>
                 <li>Stok keluar tidak boleh melebihi stok tersedia.</li>
                 <li>
-                  Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal
-                  transaksi.
+                  Obat yang sudah kedaluwarsa ditarik melalui menu{" "}
+                  <b>Obat Kedaluwarsa</b> agar tercatat di riwayat.
                 </li>
               </ul>
             </section>

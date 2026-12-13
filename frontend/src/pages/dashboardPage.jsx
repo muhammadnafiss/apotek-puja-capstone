@@ -20,13 +20,41 @@ function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
 }
 
-function StatusBadge({ status }) {
+function StatusBadge({ status, hampirKedaluwarsa = false, sisaHariEd = null }) {
   const normalized = String(status || '').toLowerCase();
-  const label = normalized === 'aman' ? 'Aman' : normalized === 'menipis' ? 'Menipis' : normalized === 'habis' ? 'Habis' : 'Tidak diketahui';
-  return <span className={`status status-${normalized}`}>{label}</span>;
+  const label =
+    normalized === 'aman'
+      ? 'Aman'
+      : normalized === 'menipis'
+        ? 'Menipis'
+        : normalized === 'habis'
+          ? 'Habis'
+          : normalized === 'kedaluwarsa'
+            ? 'Kedaluwarsa'
+            : 'Tidak diketahui';
+
+  const warningTitle =
+    typeof sisaHariEd === 'number'
+      ? `Hampir kedaluwarsa (${sisaHariEd === 0 ? 'ED hari ini' : `ED ${sisaHariEd} hari lagi`})`
+      : 'Hampir kedaluwarsa (ED ≤ 90 hari)';
+
+  return (
+    <span className="status-wrap">
+      <span className={`status status-${normalized}`}>{label}</span>
+      {hampirKedaluwarsa && normalized !== 'kedaluwarsa' && normalized !== 'habis' && (
+        <span className="status-ed-warning" title={warningTitle} aria-label={warningTitle}>
+          <AlertTriangle size={15} aria-hidden="true" />
+        </span>
+      )}
+    </span>
+  );
 }
 
 function PredictionBadge({ item, predictionAvailable }) {
+  if (item.status === 'kedaluwarsa') {
+    return <span className="prediction-pill is-urgent">Perlu ditarik (ED)</span>;
+  }
+
   if (!predictionAvailable) {
     return <span className="prediction-pill is-muted">Tidak tersedia</span>;
   }
@@ -36,6 +64,9 @@ function PredictionBadge({ item, predictionAvailable }) {
   }
 
   const pred = item.prediksi;
+  if (pred?.status === 'kedaluwarsa') {
+    return <span className="prediction-pill is-urgent">Perlu ditarik (ED)</span>;
+  }
   if (!pred || pred.status === 'tidak_dimodelkan') {
     return <span className="prediction-pill is-muted">Belum dimodelkan</span>;
   }
@@ -87,17 +118,40 @@ export default function DashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const result = await api('/dashboard');
+      const fastResult = await api('/dashboard?fast=1');
       const now = new Date();
-      setData(result);
+      setData(fastResult);
       setLastUpdated(now);
-      setCachedData('dashboard', { data: result, lastUpdated: now });
-      if (Array.isArray(result?.obat)) {
-        setCachedData('medicines', { medicines: result.obat, lastUpdated: now });
+      setCachedData('dashboard', { data: fastResult, lastUpdated: now });
+      if (Array.isArray(fastResult?.obat)) {
+        setCachedData('medicines', { medicines: fastResult.obat, lastUpdated: now });
       }
+      setLoading(false);
+
+      // Muat Gemini AI & prediksi ML di latar belakang tanpa memblokir layar
+      api('/dashboard/insights')
+        .then((insights) => {
+          setData((current) => {
+            if (!current) return current;
+            const byId = insights?.prediksi_by_id || {};
+            const merged = {
+              ...current,
+              analisis: insights?.analisis || current.analisis,
+              prediksi_meta: insights?.prediksi_meta || current.prediksi_meta,
+              obat: Array.isArray(current.obat)
+                ? current.obat.map((item) => ({
+                    ...item,
+                    prediksi: byId[item.id] ?? item.prediksi ?? null,
+                  }))
+                : current.obat,
+            };
+            setCachedData('dashboard', { data: merged, lastUpdated: now });
+            return merged;
+          });
+        })
+        .catch(() => {});
     } catch (err) {
       setError(err.message || 'Gagal memuat data dashboard.');
-    } finally {
       setLoading(false);
     }
   }, []);
@@ -107,7 +161,7 @@ export default function DashboardPage() {
   }, [loadDashboard]);
 
   const medicines = Array.isArray(data?.obat) ? data.obat : [];
-  const summary = data?.ringkasan || { total_obat: medicines.length, aman: 0, menipis: 0, habis: 0 };
+  const summary = data?.ringkasan || { total_obat: medicines.length, aman: 0, menipis: 0, habis: 0, kedaluwarsa: 0 };
   const analisis = data?.analisis || null;
   const predictionMeta = data?.prediksi_meta || null;
   const predictionAvailable = Boolean(predictionMeta?.tersedia);
@@ -121,13 +175,16 @@ export default function DashboardPage() {
     );
   }, [medicines, query]);
 
-  const attentionMedicines = medicines.filter((item) =>
-    item.status === 'menipis' || item.status === 'habis'
-  );
+  const statusOrder = { kedaluwarsa: 0, habis: 1, menipis: 2 };
+  const attentionMedicines = medicines
+    .filter((item) => item.status === 'kedaluwarsa' || item.status === 'menipis' || item.status === 'habis')
+    .sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
   const totalSafe = summary.total_obat || 0;
   const amanPct = totalSafe ? Math.round((summary.aman / totalSafe) * 100) : 0;
   const menipisPct = totalSafe ? Math.round((summary.menipis / totalSafe) * 100) : 0;
   const habisPct = totalSafe ? Math.round((summary.habis / totalSafe) * 100) : 0;
+  const kedaluwarsaPct = totalSafe ? Math.round(((summary.kedaluwarsa || 0) / totalSafe) * 100) : 0;
+  const expiredMedicines = attentionMedicines.filter((item) => item.status === 'kedaluwarsa');
   const emptyMedicines = attentionMedicines.filter((item) => item.status === 'habis');
   const lowMedicines = attentionMedicines.filter((item) => item.status === 'menipis');
 
@@ -182,11 +239,16 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <section className="stats-grid" aria-label="Ringkasan stok obat">
+            <section className={`stats-grid ${summary.kedaluwarsa > 0 ? 'has-five' : ''}`} aria-label="Ringkasan stok obat">
               <StatCard label="TOTAL JENIS OBAT" value={summary.total_obat} note="Jenis obat terdaftar" tone="blue" symbol={<Package size={17} />} />
-              <StatCard label="STOK AMAN" value={summary.aman} note="Di atas batas minimum" tone="green" symbol={<CheckCircle2 size={17} />} />
+              <StatCard label="STOK AMAN" value={summary.aman} note="Layak jual & di atas min." tone="green" symbol={<CheckCircle2 size={17} />} />
               <StatCard label="STOK MENIPIS" value={summary.menipis} note="Perlu segera diperhatikan" tone="amber" symbol={<AlertTriangle size={17} />} />
               <StatCard label="STOK HABIS" value={summary.habis} note="Tidak tersedia saat ini" tone="red" symbol={<XCircle size={17} />} />
+              {summary.kedaluwarsa > 0 && (
+                <Link className="stat-card-link" to="/obat?status=kedaluwarsa">
+                  <StatCard label="KEDALUWARSA" value={summary.kedaluwarsa} note="Lihat & tarik dari rak →" tone="expired" symbol={<AlertTriangle size={17} />} />
+                </Link>
+              )}
             </section>
 
             <section className="dashboard-grid">
@@ -195,7 +257,7 @@ export default function DashboardPage() {
                 <div className="panel-heading">
                   <div>
                     <h2>Perlu Perhatian</h2>
-                    <p>Obat dengan stok menipis atau habis</p>
+                    <p>Obat kedaluwarsa, habis, atau menipis</p>
                   </div>
                   <span className="count-pill">{attentionMedicines.length} obat</span>
                 </div>
@@ -204,27 +266,45 @@ export default function DashboardPage() {
                     {attentionMedicines.slice(0, 5).map((item) => {
                       const minimum = Number(item.stok_minimum) || 0;
                       const current = Number(item.stok_saat_ini) || 0;
+                      const isExpired = item.status === 'kedaluwarsa';
                       const ratio = minimum > 0 ? Math.min(100, Math.max(0, current / minimum * 100)) : (current > 0 ? 100 : 0);
                       return (
-                        <div className={`attention-item ${item.status === 'habis' ? 'is-empty' : ''}`} key={item.id}>
+                        <div className={`attention-item ${item.status === 'habis' || isExpired ? 'is-empty' : ''}`} key={item.id}>
                           <div className="attention-item-head">
                             <div>
                               <strong>{item.nama}</strong>
                               <span>{item.kategori || 'Tanpa kategori'}</span>
                             </div>
-                            <StatusBadge status={item.status} />
+                            <StatusBadge
+                              status={item.status}
+                              hampirKedaluwarsa={item.hampir_kedaluwarsa}
+                              sisaHariEd={item.sisa_hari_ed}
+                            />
                           </div>
-                          <div className="stock-track"><span style={{ width: `${ratio}%` }} /></div>
+                          {isExpired ? (
+                            <div className="attention-expired-meta">
+                              Kedaluwarsa sejak{' '}
+                              {item.tanggal_ed
+                                ? new Date(`${item.tanggal_ed}T00:00:00`).toLocaleDateString('id-ID', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })
+                                : '—'}
+                            </div>
+                          ) : (
+                            <div className="stock-track"><span style={{ width: `${ratio}%` }} /></div>
+                          )}
                           <div className="attention-item-foot">
                             <span>Stok: <b>{formatNumber(current)} {item.satuan || 'unit'}</b> · Min {formatNumber(minimum)}</span>
                             <Link
                               className="attention-restock-link"
-                              to={`/stok?obat_id=${item.id}&jenis=masuk`}
+                              to={`/stok?obat_id=${item.id}&jenis=${isExpired ? 'kedaluwarsa' : 'masuk'}`}
                             >
-                              Catat masuk <ArrowRight size={12} aria-hidden="true" />
+                              {isExpired ? 'Catat penarikan' : 'Catat masuk'} <ArrowRight size={12} aria-hidden="true" />
                             </Link>
                           </div>
-                          {predictionAvailable && typeof item.prediksi?.perkiraan_sisa_hari === 'number' && (
+                          {!isExpired && predictionAvailable && typeof item.prediksi?.perkiraan_sisa_hari === 'number' && (
                             <div className="attention-prediction">
                               <Clock size={12} aria-hidden="true" />
                               <span>Perkiraan habis: <b>± {formatNumber(item.prediksi.perkiraan_sisa_hari)} hari</b></span>
@@ -252,7 +332,7 @@ export default function DashboardPage() {
                     <span className="insight-icon" aria-hidden="true"><Sparkles size={17} /></span>
                     <div>
                       <h2>Analisis Persediaan</h2>
-                      <p>Ikhtisar kondisi stok saat ini</p>
+                      <p>Kondisi stok saat ini</p>
                     </div>
                   </div>
                   <span className={`beta-pill ${analisis?.sumber === 'ai' ? 'is-ai' : 'is-fallback'}`}>
@@ -284,11 +364,15 @@ export default function DashboardPage() {
                       {summary.aman > 0 && <span className="seg-aman" style={{ width: `${amanPct}%` }} />}
                       {summary.menipis > 0 && <span className="seg-menipis" style={{ width: `${menipisPct}%` }} />}
                       {summary.habis > 0 && <span className="seg-habis" style={{ width: `${habisPct}%` }} />}
+                      {summary.kedaluwarsa > 0 && <span className="seg-kedaluwarsa" style={{ width: `${kedaluwarsaPct}%` }} />}
                     </div>
                     <div className="insight-health-legend">
                       <span><i className="dot-aman" /> Aman <b>{formatNumber(summary.aman)}</b> ({amanPct}%)</span>
                       <span><i className="dot-menipis" /> Menipis <b>{formatNumber(summary.menipis)}</b> ({menipisPct}%)</span>
                       <span><i className="dot-habis" /> Habis <b>{formatNumber(summary.habis)}</b> ({habisPct}%)</span>
+                      {summary.kedaluwarsa > 0 && (
+                        <span><i className="dot-kedaluwarsa" /> Kedaluwarsa <b>{formatNumber(summary.kedaluwarsa)}</b> ({kedaluwarsaPct}%)</span>
+                      )}
                     </div>
                   </div>
 
@@ -301,6 +385,15 @@ export default function DashboardPage() {
                     </div>
                     {attentionMedicines.length ? (
                       <div className="insight-chips">
+                        {expiredMedicines.slice(0, 4).map((item) => (
+                          <Link
+                            className="insight-chip is-kedaluwarsa"
+                            key={item.id}
+                            to={`/stok?obat_id=${item.id}&jenis=kedaluwarsa`}
+                          >
+                            {item.nama} · Kedaluwarsa
+                          </Link>
+                        ))}
                         {emptyMedicines.slice(0, 4).map((item) => (
                           <Link
                             className="insight-chip is-habis"
@@ -401,7 +494,13 @@ export default function DashboardPage() {
                         <td><strong className={item.status === 'habis' ? 'stock-zero' : ''}>{formatNumber(item.stok_saat_ini)} {item.satuan || 'unit'}</strong></td>
                         <td>{formatNumber(item.stok_minimum)} {item.satuan || 'unit'}</td>
                         <td><PredictionBadge item={item} predictionAvailable={predictionAvailable} /></td>
-                        <td><StatusBadge status={item.status} /></td>
+                        <td>
+                          <StatusBadge
+                            status={item.status}
+                            hampirKedaluwarsa={item.hampir_kedaluwarsa}
+                            sisaHariEd={item.sisa_hari_ed}
+                          />
+                        </td>
                       </tr>
                     )) : (
                       <tr><td className="table-empty" colSpan="6">{query ? 'Tidak ada obat yang cocok dengan pencarian.' : 'Belum ada data obat.'}</td></tr>
