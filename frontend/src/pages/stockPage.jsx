@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { api } from "../api.js";
+import { api, getCachedData, invalidateCache, setCachedData } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
 
 function today() {
@@ -29,16 +29,21 @@ export default function StockPage() {
   const initialJenis = searchParams.get("jenis") === "keluar" ? "keluar" : "masuk";
   const initialObatId = searchParams.get("obat_id") || "";
 
+  const cachedMedicines = getCachedData("medicines")?.medicines ?? null;
+  const initialMatched = initialObatId && cachedMedicines
+    ? cachedMedicines.find((item) => String(item.id) === String(initialObatId))
+    : null;
+
   const [type, setType] = useState(initialJenis);
-  const [medicines, setMedicines] = useState([]);
-  const [medicineId, setMedicineId] = useState(initialObatId);
-  const [medicineQuery, setMedicineQuery] = useState("");
+  const [medicines, setMedicines] = useState(cachedMedicines ?? []);
+  const [medicineId, setMedicineId] = useState(initialMatched ? String(initialMatched.id) : initialObatId);
+  const [medicineQuery, setMedicineQuery] = useState(initialMatched ? initialMatched.nama : "");
   const [comboOpen, setComboOpen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [transactionDate, setTransactionDate] = useState(today());
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedMedicines);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -46,12 +51,29 @@ export default function StockPage() {
   const comboRef = useRef(null);
 
   useEffect(() => {
+    const cached = getCachedData("medicines");
+    if (cached?.medicines) {
+      setMedicines(cached.medicines);
+      if (initialObatId) {
+        const matched = cached.medicines.find((item) => String(item.id) === String(initialObatId));
+        if (matched) {
+          setMedicineId(String(matched.id));
+          setMedicineQuery(matched.nama);
+        } else {
+          setMedicineId("");
+        }
+      }
+      setLoading(false);
+      return undefined;
+    }
+
     let active = true;
     api("/obat")
       .then((result) => {
         if (!active) return;
         const rows = Array.isArray(result) ? result : [];
         setMedicines(rows);
+        setCachedData("medicines", { medicines: rows, lastUpdated: new Date() });
         if (initialObatId) {
           const matched = rows.find((item) => String(item.id) === String(initialObatId));
           if (matched) {
@@ -150,13 +172,16 @@ export default function StockPage() {
         },
       });
 
-      setMedicines((current) =>
-        current.map((item) =>
+      setMedicines((current) => {
+        const updated = current.map((item) =>
           item.id === selectedMedicine.id
             ? { ...item, stok_saat_ini: result.sisa_stok }
             : item,
-        ),
-      );
+        );
+        setCachedData("medicines", { medicines: updated, lastUpdated: new Date() });
+        return updated;
+      });
+      invalidateCache(["dashboard", "history"]);
       setQuantity("");
       setExpiryDate("");
       setNotes("");

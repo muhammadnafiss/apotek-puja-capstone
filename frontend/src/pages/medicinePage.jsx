@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, getCachedData, invalidateCache, setCachedData } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import AddMedicineModal from '../components/AddMedicineModal.jsx';
 import { RefreshCw, Plus, Search, X, Info, CheckCircle2, AlertTriangle, ArrowDownLeft } from 'lucide-react';
@@ -51,28 +51,28 @@ const KATEGORI_BAKU = [
 ];
 
 export default function MedicinePage() {
-  const [medicines, setMedicines] = useState([]);
+  const initialCache = getCachedData('medicines');
+  const [medicines, setMedicines] = useState(initialCache?.medicines ?? []);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [categoryFilter, setCategoryFilter] = useState('semua');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCache);
   const [error, setError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
-    const loadMedicines = useCallback(async (search = '', kategori = 'semua') => {
+  const loadMedicines = useCallback(async ({ force = false } = {}) => {
+    if (!force && getCachedData('medicines')) return;
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('q', search.trim());
-      if (kategori && kategori !== 'semua') params.set('kategori', kategori);
-
-      const qs = params.toString();
-      const result = await api(qs ? `/obat?${qs}` : '/obat');
-      setMedicines(Array.isArray(result) ? result : []);
-      setLastUpdated(new Date());
+      const result = await api('/obat');
+      const rows = Array.isArray(result) ? result : [];
+      const now = new Date();
+      setMedicines(rows);
+      setLastUpdated(now);
+      setCachedData('medicines', { medicines: rows, lastUpdated: now });
     } catch (err) {
       setError(err.message || 'Gagal mengambil daftar obat.');
     } finally {
@@ -81,35 +81,42 @@ export default function MedicinePage() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadMedicines(query, categoryFilter);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query, categoryFilter, loadMedicines]);
+    loadMedicines();
+  }, [loadMedicines]);
+
+  const searchedMedicines = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('id-ID');
+    return medicines.filter((item) => {
+      if (categoryFilter !== 'semua' && item.kategori !== categoryFilter) return false;
+      if (!term) return true;
+      return [item.nama, item.kode_obat, item.kategori, item.satuan, item.status]
+        .some((val) => String(val ?? '').toLocaleLowerCase('id-ID').includes(term));
+    });
+  }, [medicines, query, categoryFilter]);
 
   const counts = useMemo(() => ({
-    semua: medicines.length,
-    aman: medicines.filter((item) => item.status === 'aman').length,
-    menipis: medicines.filter((item) => item.status === 'menipis').length,
-    habis: medicines.filter((item) => item.status === 'habis').length,
-    ed_risiko: medicines.filter((item) => {
+    semua: searchedMedicines.length,
+    aman: searchedMedicines.filter((item) => item.status === 'aman').length,
+    menipis: searchedMedicines.filter((item) => item.status === 'menipis').length,
+    habis: searchedMedicines.filter((item) => item.status === 'habis').length,
+    ed_risiko: searchedMedicines.filter((item) => {
       const info = getExpiryInfo(item.tanggal_ed);
       return info.level === 'expired' || info.level === 'soon';
     }).length,
-  }), [medicines]);
+  }), [searchedMedicines]);
 
   const filteredMedicines = useMemo(() => {
-    if (statusFilter === 'semua') return medicines;
+    if (statusFilter === 'semua') return searchedMedicines;
     if (statusFilter === 'ed_risiko') {
-      return medicines
+      return searchedMedicines
         .filter((item) => {
           const info = getExpiryInfo(item.tanggal_ed);
           return info.level === 'expired' || info.level === 'soon';
         })
         .sort((a, b) => (a.tanggal_ed || '').localeCompare(b.tanggal_ed || ''));
     }
-    return medicines.filter((item) => item.status === statusFilter);
-  }, [medicines, statusFilter]);
+    return searchedMedicines.filter((item) => item.status === statusFilter);
+  }, [searchedMedicines, statusFilter]);
 
   return (
     <div className="app-shell">
@@ -124,7 +131,7 @@ export default function MedicinePage() {
           </div>
           <div className="medicine-title-actions">
             <span className="sync-indicator"><i />{lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
-            <button className="refresh-button" type="button" onClick={() => loadMedicines(query, categoryFilter)} disabled={loading}>
+            <button className="refresh-button" type="button" onClick={() => loadMedicines({ force: true })} disabled={loading}>
               <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
             </button>
             <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
@@ -187,7 +194,7 @@ export default function MedicinePage() {
             </button>
           </div>
 
-          {error && <div className="dashboard-error" role="alert"><strong>Daftar obat tidak dapat dimuat.</strong><span>{error}</span><button type="button" onClick={() => loadMedicines(query, categoryFilter)}>Coba lagi</button></div>}
+          {error && <div className="dashboard-error" role="alert"><strong>Daftar obat tidak dapat dimuat.</strong><span>{error}</span><button type="button" onClick={() => loadMedicines({ force: true })}>Coba lagi</button></div>}
 
           {loading && medicines.length === 0 ? (
             <div className="dashboard-loading" role="status"><span className="loading-spinner" /> Memuat daftar obat...</div>
@@ -251,7 +258,8 @@ export default function MedicinePage() {
           onClose={() => setShowAddModal(false)}
           onSuccess={(msg) => {
             setSuccessMsg(msg);
-            loadMedicines(query, categoryFilter);
+            invalidateCache(['dashboard', 'medicines']);
+            loadMedicines({ force: true });
           }}
         />
       )}

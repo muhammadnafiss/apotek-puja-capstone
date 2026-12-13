@@ -1507,3 +1507,258 @@ table th {
     height: 20px;
   }
 }
+
+/* Pertegas visibilitas kolom pencarian, dropdown, input form, & tombol sekunder */
+.search-box {
+  min-height: 44px;
+  height: auto;
+  padding: 0 13px;
+  border: 1.5px solid #becbc5;
+  border-radius: 10px;
+  background: #f4f7f6;
+  color: #3f524b;
+  box-shadow: inset 0 1px 2px rgba(15, 29, 41, .03);
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.search-box:hover {
+  border-color: #93aba1;
+  background: #f8fbfa;
+}
+.search-box:focus-within {
+  background: #fff;
+  border-color: #0f6b5c;
+  box-shadow: 0 0 0 3px rgba(15, 107, 92, .16);
+}
+.search-box > span {
+  display: inline-flex;
+  align-items: center;
+  color: #3f524b;
+}
+.search-box input {
+  color: #14231f;
+}
+.search-box input::placeholder {
+  color: #5d6c66;
+}
+.search-box button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: #4b5c55;
+}
+.search-box button:hover {
+  background: #e4ede9;
+  color: #14231f;
+}
+.category-select,
+.form-field input,
+.form-field select,
+.form-field textarea,
+.history-filter-field input,
+.history-filter-field select,
+.login-card input {
+  border: 1.5px solid #c2cfca;
+  border-radius: 9px;
+  background: #fcfdfd;
+  box-shadow: 0 1px 2px rgba(15, 29, 41, .03);
+}
+.category-select:hover,
+.form-field input:hover,
+.form-field select:hover,
+.form-field textarea:hover,
+.history-filter-field input:hover,
+.history-filter-field select:hover,
+.login-card input:hover {
+  border-color: #93aba1;
+}
+.category-select:focus,
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.history-filter-field input:focus,
+.history-filter-field select:focus,
+.login-card input:focus {
+  background-color: #fff;
+  border-color: #0f6b5c;
+  box-shadow: 0 0 0 3px rgba(15, 107, 92, .14);
+}
+.filter-button,
+.refresh-button,
+.stock-cancel-button,
+.history-reset-button {
+  border-color: #c6d3cd;
+  color: #2f3e38;
+  box-shadow: 0 1px 2px rgba(15, 29, 41, .03);
+}
+.filter-button:hover:not(.selected),
+.refresh-button:hover:not(:disabled),
+.stock-cancel-button:hover:not(:disabled),
+.history-reset-button:hover:not(:disabled) {
+  border-color: #8eb3a5;
+  background: #f4f9f7;
+}
+.medicine-toolbar,
+.history-filters {
+  border-color: #e2eae6;
+}
+
+/* Perbaikan scroll horizontal tabel Riwayat & kerapian tipografi halaman Riwayat / Stok */
+.table-scroll,
+.history-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.history-panel-heading h2,
+.stock-form-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+}
+.history-panel-heading p,
+.stock-form-heading p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.history-summary p,
+.medicine-note p {
+  margin: 4px 0 0;
+}
+.history-summary strong {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+}
+.history-reset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  white-space: nowrap;
+}
+.history-date-cell,
+.history-qty,
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+.history-table td {
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.history-table td.medicine-name {
+  color: #14231f;
+  font-weight: 650;
+}
+
+/* Panah dropdown kustom yang sejajar dengan ikon input tanggal */
+.history-filter-field select,
+.category-select,
+.form-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-left: 12px;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233f524b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  cursor: pointer;
+}
+
+/* Kerapian kartu Ringkasan Perubahan, Panduan, & Riwayat Persediaan */
+.stock-preview-panel .panel-heading {
+  margin-bottom: 14px;
+}
+.stock-preview-panel .panel-heading h2 {
+  font-size: 16.5px;
+  line-height: 22px;
+}
+.preview-empty {
+  margin: 0;
+  padding: 16px 14px;
+  border: 1px dashed #cfdcd6;
+  border-radius: 10px;
+  background: #f7faf9;
+  color: #55635d;
+  font-size: 13px;
+  line-height: 19px;
+}
+.stock-guidance-card,
+.medicine-note {
+  padding: 16px;
+  gap: 12px;
+  align-items: flex-start;
+  border-radius: 12px;
+}
+.guidance-icon,
+.medicine-note > span {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e2f1f6;
+  color: #0e728b;
+  margin-top: 1px;
+}
+.guidance-icon svg,
+.medicine-note > span svg {
+  width: 19px;
+  height: 19px;
+}
+.stock-guidance-card b,
+.medicine-note b {
+  display: block;
+  color: #14231f;
+  font-size: 14px;
+  line-height: 20px;
+}
+.stock-guidance-card ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  color: #4f5f59;
+  font-size: 13px;
+  line-height: 19px;
+}
+.history-summary {
+  padding: 16px 18px;
+  gap: 14px;
+  align-items: flex-start;
+}
+.history-summary-icon {
+  margin-top: 1px;
+}
+.history-summary strong {
+  color: #14231f;
+  font-size: 14.5px;
+  line-height: 21px;
+}
+.history-summary p {
+  margin: 4px 0 0;
+  color: #55635d;
+  font-size: 13px;
+  line-height: 19px;
+}
+.history-title-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 620px) {
+  .history-title-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .history-add-link {
+    width: 100%;
+    justify-content: center;
+  }
+}
