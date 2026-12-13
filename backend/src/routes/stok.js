@@ -3,6 +3,28 @@ import { db } from '../supabase.js';
 
 const router = Router();
 
+const USER_EMAIL_CACHE_TTL_MS = 5 * 60 * 1000;
+let userEmailCache = { map: {}, expiresAt: 0 };
+
+async function getEmailByUserId() {
+  if (Date.now() < userEmailCache.expiresAt) {
+    return userEmailCache.map;
+  }
+  const map = {};
+  try {
+    if (db.auth?.admin?.listUsers) {
+      const { data: usersResult } = await db.auth.admin.listUsers({ perPage: 200 });
+      for (const u of usersResult?.users || []) {
+        if (u?.id && u?.email) map[u.id] = u.email;
+      }
+      userEmailCache = { map, expiresAt: Date.now() + USER_EMAIL_CACHE_TTL_MS };
+    }
+  } catch (lookupErr) {
+    console.warn('Gagal mengambil email petugas:', lookupErr?.message);
+  }
+  return map;
+}
+
 // GET /api/stok?halaman=1
 router.get('/', async (req, res) => {
   const halaman = Number(req.query.halaman ?? 1);
@@ -29,18 +51,8 @@ router.get('/', async (req, res) => {
     return res.status(500).json({ message: 'Gagal memuat riwayat transaksi.' });
   }
 
-  let emailByUserId = {};
-  try {
-    const userIds = [...new Set((data || []).map((row) => row.user_id).filter(Boolean))];
-    if (userIds.length > 0 && db.auth?.admin?.listUsers) {
-      const { data: usersResult } = await db.auth.admin.listUsers({ perPage: 200 });
-      for (const u of usersResult?.users || []) {
-        if (u?.id && u?.email) emailByUserId[u.id] = u.email;
-      }
-    }
-  } catch (lookupErr) {
-    console.warn('Gagal mengambil email petugas:', lookupErr?.message);
-  }
+  const userIds = [...new Set((data || []).map((row) => row.user_id).filter(Boolean))];
+  const emailByUserId = userIds.length > 0 ? await getEmailByUserId() : {};
 
   const enriched = (data || []).map((row) => ({
     ...row,
