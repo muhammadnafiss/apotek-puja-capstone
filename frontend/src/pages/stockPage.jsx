@@ -598,20 +598,20 @@ export default function StockPage() {
             </section>
 
             <section className="stock-guidance-card">
-              <span className="guidance-icon" aria-hidden="true">
-                <Info size={18} />
-              </span>
-              <div>
+              <div className="info-card-head">
+                <span className="guidance-icon" aria-hidden="true">
+                  <Info size={16} />
+                </span>
                 <b>Perhatikan sebelum menyimpan</b>
-                <ul>
-                  <li>Pastikan obat dan jumlah transaksi sudah benar.</li>
-                  <li>Stok keluar tidak boleh melebihi stok tersedia.</li>
-                  <li>
-                    Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal
-                    transaksi.
-                  </li>
-                </ul>
               </div>
+              <ul>
+                <li>Pastikan obat dan jumlah transaksi sudah benar.</li>
+                <li>Stok keluar tidak boleh melebihi stok tersedia.</li>
+                <li>
+                  Tanggal kedaluwarsa tidak boleh lebih awal dari tanggal
+                  transaksi.
+                </li>
+              </ul>
             </section>
           </aside>
         </div>

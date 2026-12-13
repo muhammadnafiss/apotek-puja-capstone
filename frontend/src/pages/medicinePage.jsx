@@ -151,10 +151,22 @@ export default function MedicinePage() {
         )}
 
         <section className="medicine-summary" aria-label="Ringkasan status obat">
-          <div className="medicine-summary-main"><span className="summary-dot all" /> <b>{formatNumber(counts.semua)}</b><span>Total jenis obat</span></div>
-          <div><span className="summary-dot safe" /> <b>{formatNumber(counts.aman)}</b><span>Stok aman</span></div>
-          <div><span className="summary-dot low" /> <b>{formatNumber(counts.menipis)}</b><span>Stok menipis</span></div>
-          <div><span className="summary-dot empty" /> <b>{formatNumber(counts.habis)}</b><span>Stok habis</span></div>
+          <div className="medicine-summary-item is-all">
+            <span className="summary-metric"><span className="summary-dot all" /><b>{formatNumber(counts.semua)}</b></span>
+            <span className="summary-label">Total jenis obat</span>
+          </div>
+          <div className="medicine-summary-item is-safe">
+            <span className="summary-metric"><span className="summary-dot safe" /><b>{formatNumber(counts.aman)}</b></span>
+            <span className="summary-label">Stok aman</span>
+          </div>
+          <div className="medicine-summary-item is-low">
+            <span className="summary-metric"><span className="summary-dot low" /><b>{formatNumber(counts.menipis)}</b></span>
+            <span className="summary-label">Stok menipis</span>
+          </div>
+          <div className="medicine-summary-item is-empty">
+            <span className="summary-metric"><span className="summary-dot empty" /><b>{formatNumber(counts.habis)}</b></span>
+            <span className="summary-label">Stok habis</span>
+          </div>
         </section>
 
         <section className="panel medicine-catalog-panel">
@@ -181,9 +193,9 @@ export default function MedicinePage() {
               ))}
             </select>
             <button className={`filter-button ${statusFilter === 'semua' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('semua')}>Semua <span>{counts.semua}</span></button>
-            <button className={`filter-button ${statusFilter === 'aman' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('aman')}>Aman <span>{counts.aman}</span></button>
-            <button className={`filter-button ${statusFilter === 'menipis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('menipis')}>Menipis <span>{counts.menipis}</span></button>
-            <button className={`filter-button ${statusFilter === 'habis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('habis')}>Habis <span>{counts.habis}</span></button>
+            <button className={`filter-button tone-aman ${statusFilter === 'aman' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('aman')}>Aman <span>{counts.aman}</span></button>
+            <button className={`filter-button tone-menipis ${statusFilter === 'menipis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('menipis')}>Menipis <span>{counts.menipis}</span></button>
+            <button className={`filter-button tone-habis ${statusFilter === 'habis' ? 'selected' : ''}`} type="button" onClick={() => setStatusFilter('habis')}>Habis <span>{counts.habis}</span></button>
             <button
               className={`filter-button ${counts.ed_risiko > 0 ? 'has-alert' : ''} ${statusFilter === 'ed_risiko' ? 'selected' : ''}`}
               type="button"
@@ -250,7 +262,13 @@ export default function MedicinePage() {
           )}
         </section>
 
-        <aside className="medicine-note"><span aria-hidden="true"><Info size={18} aria-hidden="true" /></span><div><b>Informasi katalog</b><p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p></div></aside>
+        <aside className="medicine-note">
+          <div className="info-card-head">
+            <span className="guidance-icon" aria-hidden="true"><Info size={16} /></span>
+            <b>Informasi katalog</b>
+          </div>
+          <p>Data obat dan status persediaan diambil langsung dari backend. Status Aman, Menipis, dan Habis dihitung berdasarkan stok saat ini dibandingkan dengan batas minimum.</p>
+        </aside>
       </main>
       <footer className="dashboard-footer"><span>Sistem Informasi Stok Obat Apotek Puja</span><span>DATA PERSEDIAAN TERINTEGRASI</span></footer>
       {showAddModal && (

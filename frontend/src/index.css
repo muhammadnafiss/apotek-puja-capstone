@@ -1730,10 +1730,10 @@ table th {
 .history-summary {
   padding: 16px 18px;
   gap: 14px;
-  align-items: flex-start;
+  align-items: center;
 }
 .history-summary-icon {
-  margin-top: 1px;
+  margin-top: 0;
 }
 .history-summary strong {
   color: #14231f;
@@ -1760,5 +1760,328 @@ table th {
   .history-add-link {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* Letak ikon sejajar judul pada kartu info & warna semantik tombol filter */
+.stock-guidance-card,
+.medicine-note {
+  display: block;
+  padding: 16px 18px;
+}
+.info-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.info-card-head .guidance-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 8px;
+  margin-top: 0;
+}
+.info-card-head .guidance-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.stock-guidance-card ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+.medicine-note p {
+  margin: 8px 0 0;
+}
+
+.filter-button.tone-aman {
+  border-color: #b7dfd0;
+  color: #0e6b50;
+  background: #f2fbf7;
+}
+.filter-button.tone-aman span {
+  color: #0e6b50;
+  background: #d8f1e6;
+}
+.filter-button.tone-aman:hover,
+.filter-button.tone-aman.selected {
+  border-color: #0f7a5c;
+  color: #09523d;
+  background: #e2f5ec;
+  box-shadow: 0 0 0 1px rgba(15, 122, 92, .16);
+}
+.filter-button.tone-aman.selected span {
+  color: #fff;
+  background: #0f7a5c;
+}
+
+.filter-button.tone-menipis {
+  border-color: #ebd097;
+  color: #875200;
+  background: #fffaf0;
+}
+.filter-button.tone-menipis span {
+  color: #875200;
+  background: #fde8be;
+}
+.filter-button.tone-menipis:hover,
+.filter-button.tone-menipis.selected {
+  border-color: #c98816;
+  color: #6e4200;
+  background: #fef1d3;
+  box-shadow: 0 0 0 1px rgba(201, 136, 22, .18);
+}
+.filter-button.tone-menipis.selected span {
+  color: #fff;
+  background: #c98816;
+}
+
+.filter-button.tone-habis {
+  border-color: #f0bebe;
+  color: #a82428;
+  background: #fff5f5;
+}
+.filter-button.tone-habis span {
+  color: #a82428;
+  background: #fbdada;
+}
+.filter-button.tone-habis:hover,
+.filter-button.tone-habis.selected {
+  border-color: #c7363a;
+  color: #8c1b1e;
+  background: #fde7e7;
+  box-shadow: 0 0 0 1px rgba(199, 54, 58, .16);
+}
+.filter-button.tone-habis.selected span {
+  color: #fff;
+  background: #c7363a;
+}
+
+/* Strip ringkasan Daftar Obat: titik + angka di atas, label di bawah (rata tengah desktop & mobile) */
+.medicine-summary {
+  padding: 18px 16px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(18, 44, 34, .04);
+}
+.medicine-summary > .medicine-summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-right: 1px solid #edf1ef;
+}
+.medicine-summary > .medicine-summary-item:first-child {
+  padding-left: 12px;
+}
+.medicine-summary > .medicine-summary-item:last-child {
+  border-right: 0;
+}
+.medicine-summary .summary-metric {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.medicine-summary .summary-dot {
+  width: 9px;
+  height: 9px;
+}
+.medicine-summary .summary-metric b {
+  color: #14231f;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 750;
+  letter-spacing: -.4px;
+  font-variant-numeric: tabular-nums;
+}
+.medicine-summary > .medicine-summary-item.is-empty .summary-metric b {
+  color: #b42328;
+}
+.medicine-summary .summary-label {
+  color: #55635d;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+@media (max-width: 620px) {
+  .medicine-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 14px 6px;
+  }
+  .medicine-summary > .medicine-summary-item,
+  .medicine-summary > .medicine-summary-item:first-child {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 4px;
+    gap: 4px;
+  }
+  .medicine-summary > .medicine-summary-item > span:last-child {
+    flex-basis: auto;
+  }
+  .medicine-summary .summary-metric {
+    gap: 5px;
+  }
+  .medicine-summary .summary-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .medicine-summary .summary-metric b {
+    font-size: 19px;
+    line-height: 23px;
+  }
+  .medicine-summary .summary-label {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+/* === Interactive Mouse Hover & Active States untuk Seluruh Tombol === */
+button:not(:disabled),
+a.add-medicine-button,
+a.refresh-button,
+a.stock-back-link,
+a.row-stock-link,
+a.attention-restock-link,
+a.insight-cta {
+  transition:
+    background-color .16s ease,
+    border-color .16s ease,
+    color .16s ease,
+    box-shadow .16s ease,
+    transform .14s ease;
+}
+
+/* Tombol utama (Masuk, Tambah Obat, Simpan Transaksi, Catat Transaksi) */
+.primary:hover:not(:disabled),
+.add-medicine-button:hover:not(:disabled),
+.stock-submit-button:hover:not(:disabled),
+.history-add-link:hover {
+  background-color: #0a5448;
+  border-color: #0a5448;
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 107, 92, .22);
+}
+.primary:active:not(:disabled),
+.add-medicine-button:active:not(:disabled),
+.stock-submit-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(15, 107, 92, .16);
+}
+
+/* Tombol konfirmasi keluar (merah) */
+.logout-confirm-button:hover:not(:disabled) {
+  background-color: #921b1f;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(180, 35, 40, .24);
+}
+.logout-confirm-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(180, 35, 40, .18);
+}
+
+/* Tombol sekunder & filter */
+.refresh-button:hover:not(:disabled),
+.stock-cancel-button:hover:not(:disabled),
+.history-reset-button:hover:not(:disabled),
+.dashboard-error button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 29, 41, .08);
+}
+.filter-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 29, 41, .07);
+}
+.refresh-button:active:not(:disabled),
+.stock-cancel-button:active:not(:disabled),
+.history-reset-button:active:not(:disabled),
+.filter-button:active:not(:disabled),
+.dashboard-error button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* Kartu pemilih Stok Masuk / Stok Keluar */
+.stock-type-switch button:hover:not(:disabled) {
+  border-color: #9acdbb;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(18, 44, 34, .07);
+}
+.stock-type-switch button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Tombol topbar & sidebar */
+.logout-button {
+  padding: 7px 11px;
+  border-radius: 8px;
+}
+.logout-button:hover:not(:disabled) {
+  background-color: #fceeed;
+  color: #a52228;
+}
+.sidebar-toggle:hover:not(:disabled) {
+  background-color: #fff;
+  border-color: #8eb7aa;
+  transform: scale(1.06);
+  box-shadow: 0 5px 14px rgba(17, 55, 68, .14);
+}
+.sidebar-toggle:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+/* Tombol ikon & utilitas (close modal, clear search, eye password, banner close) */
+.modal-close:hover:not(:disabled),
+.combobox-clear:hover:not(:disabled),
+.search-box button:hover:not(:disabled),
+.password-field button:hover:not(:disabled),
+.success-banner button:hover:not(:disabled) {
+  background-color: #e6f0ec;
+  color: #14231f;
+  transform: scale(1.06);
+}
+.success-banner button {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+/* Tautan aksi (Catat masuk, Catat stok, Lihat daftar obat) */
+.row-stock-link,
+.attention-restock-link,
+.insight-cta,
+.stock-back-link {
+  padding: 3px 6px;
+  margin: -3px -6px;
+  border-radius: 6px;
+}
+.row-stock-link:hover,
+.attention-restock-link:hover,
+.insight-cta:hover,
+.stock-back-link:hover {
+  background-color: #e8f5ef;
+  color: #064d41;
+  text-decoration: none;
+}
+
+/* Disabled tidak pernah melayang */
+button:disabled {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a {
+    transition: none !important;
+    transform: none !important;
   }
 }
