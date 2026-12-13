@@ -2036,15 +2036,19 @@ a.insight-cta {
   transform: scale(.98);
 }
 
-/* Tombol ikon & utilitas (close modal, clear search, eye password, banner close) */
+/* Tombol ikon & utilitas (close modal, clear search, banner close) */
 .modal-close:hover:not(:disabled),
 .combobox-clear:hover:not(:disabled),
 .search-box button:hover:not(:disabled),
-.password-field button:hover:not(:disabled),
 .success-banner button:hover:not(:disabled) {
   background-color: #e6f0ec;
   color: #14231f;
   transform: scale(1.06);
+}
+.password-field button:hover {
+  background: transparent;
+  color: #6e7b76;
+  transform: translateY(-50%);
 }
 .success-banner button {
   width: 28px;
