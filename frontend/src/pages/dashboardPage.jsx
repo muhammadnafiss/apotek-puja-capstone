@@ -92,6 +92,9 @@ export default function DashboardPage() {
       setData(result);
       setLastUpdated(now);
       setCachedData('dashboard', { data: result, lastUpdated: now });
+      if (Array.isArray(result?.obat)) {
+        setCachedData('medicines', { medicines: result.obat, lastUpdated: now });
+      }
     } catch (err) {
       setError(err.message || 'Gagal memuat data dashboard.');
     } finally {

@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
-import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -16,7 +15,7 @@ const KATEGORI_BAKU = [
 const SATUAN_BAKU = ['Tablet', 'Kaplet', 'Kapsul', 'Botol', 'Vial', 'Ampul', 'Strip', 'Box'];
 
 // GET /api/obat?q=para&kategori=Tablet/Kapsul
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', async (req, res) => {
   const q = (req.query.q || '').toString().trim().replace(/[%,()]/g, '');
   const kategori = (req.query.kategori || '').toString().trim();
 
@@ -39,7 +38,7 @@ router.get('/', requireAuth, async (req, res) => {
 });
 
 // POST /api/obat -> daftarkan obat baru
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', async (req, res) => {
   const { nama, kategori, satuan, stok_awal, stok_minimum, tanggal_ed } = req.body || {};
 
   const namaBersih = typeof nama === 'string' ? nama.trim() : '';
