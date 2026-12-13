@@ -1,15 +1,19 @@
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 menit
 let cache = { signature: '', teks: '', expiresAt: 0 };
 
-function buatRingkasanTemplat(ringkasan, obatKritis) {
-  const { total_obat, aman, menipis, habis } = ringkasan;
+export function buatRingkasanTemplat(ringkasan, obatKritis) {
+  const { total_obat, aman, menipis, habis, kedaluwarsa = 0 } = ringkasan;
   if (total_obat === 0) {
     return 'Belum ada data obat yang terdaftar di sistem.';
   }
-  if (habis === 0 && menipis === 0) {
+  if (habis === 0 && menipis === 0 && kedaluwarsa === 0) {
     return `Seluruh ${total_obat} jenis obat saat ini berada dalam kondisi aman di atas batas minimum.`;
   }
 
+  const daftarKedaluwarsa = obatKritis
+    .filter((o) => o.status === 'kedaluwarsa')
+    .slice(0, 5)
+    .map((o) => o.nama);
   const daftarHabis = obatKritis
     .filter((o) => o.status === 'habis')
     .slice(0, 5)
@@ -20,8 +24,11 @@ function buatRingkasanTemplat(ringkasan, obatKritis) {
     .map((o) => `${o.nama} (sisa ${o.stok_saat_ini} ${o.satuan || 'unit'})`);
 
   const bagian = [
-    `Dari ${total_obat} jenis obat terdaftar, sebanyak ${aman} aman, ${menipis} menipis, dan ${habis} habis.`,
+    `Dari ${total_obat} jenis obat terdaftar, sebanyak ${aman} aman, ${menipis} menipis, ${habis} habis${kedaluwarsa ? `, dan ${kedaluwarsa} kedaluwarsa` : ''}.`,
   ];
+  if (daftarKedaluwarsa.length) {
+    bagian.push(`Obat kedaluwarsa yang perlu segera ditarik dari rak: ${daftarKedaluwarsa.join(', ')}.`);
+  }
   if (daftarHabis.length) {
     bagian.push(`Obat yang habis dan perlu segera dipesan ulang: ${daftarHabis.join(', ')}.`);
   }
@@ -32,7 +39,9 @@ function buatRingkasanTemplat(ringkasan, obatKritis) {
 }
 
 export async function buatRingkasanStok(ringkasan, obat) {
-  const obatKritis = obat.filter((o) => o.status === 'habis' || o.status === 'menipis');
+  const obatKritis = obat.filter(
+    (o) => o.status === 'kedaluwarsa' || o.status === 'habis' || o.status === 'menipis',
+  );
   const templat = buatRingkasanTemplat(ringkasan, obatKritis);
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -70,7 +79,7 @@ export async function buatRingkasanStok(ringkasan, obat) {
     'Susun ringkasan kondisi stok dalam 2-3 kalimat bahasa Indonesia yang singkat, jelas, dan mudah dipahami pegawai apotek.',
     'ATURAN KETAT: Gunakan HANYA angka dan nama obat di bawah ini. Jangan mengarang angka, harga, atau obat lain. Tanpa markdown/bullet.',
     '',
-    `Data stok aktual: total=${ringkasan.total_obat}, aman=${ringkasan.aman}, menipis=${ringkasan.menipis}, habis=${ringkasan.habis}.`,
+    `Data stok aktual: total=${ringkasan.total_obat}, aman=${ringkasan.aman}, menipis=${ringkasan.menipis}, habis=${ringkasan.habis}, kedaluwarsa=${ringkasan.kedaluwarsa || 0}.`,
     'Daftar obat perlu perhatian:',
     daftarKritisTeks,
   ].join('\n');

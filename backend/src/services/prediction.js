@@ -176,6 +176,15 @@ export async function ambilPrediksiStok(obatList) {
   const candidates = [];
 
   for (const obat of obatList) {
+    if (obat.status === 'kedaluwarsa') {
+      hasil[obat.id] = {
+        perkiraan_sisa_hari: null,
+        model: null,
+        status: 'kedaluwarsa',
+        sudah_dievaluasi: false,
+      };
+      continue;
+    }
     const riwayat = riwayatByObat.get(obat.id) || [];
     if (riwayat.length === 0) {
       hasil[obat.id] = {

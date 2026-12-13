@@ -1711,8 +1711,7 @@ table th {
   width: 19px;
   height: 19px;
 }
-.stock-guidance-card b,
-.medicine-note b {
+.info-card-head b {
   display: block;
   color: #14231f;
   font-size: 14px;
@@ -2088,4 +2087,335 @@ button:disabled {
     transition: none !important;
     transform: none !important;
   }
+}
+
+/* === Status 4-Kategori Real-Time (Kedaluwarsa + Ikon Segitiga Peringatan Hampir ED) === */
+.status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-kedaluwarsa {
+  color: #8f161c;
+  background: #fadcdc;
+  border: 1px solid #f0b5b8;
+}
+.status-ed-warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #fff4d6;
+  color: #c97d06;
+  flex-shrink: 0;
+  cursor: help;
+}
+.status-ed-warning svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.3;
+}
+
+/* Banner peringatan Kedaluwarsa di Dashboard */
+.expiry-alert-banner {
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid #f2b8bc;
+  border-radius: 12px;
+  background: #fff4f4;
+  color: #8f161c;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.expiry-alert-banner > svg {
+  flex-shrink: 0;
+  color: #c72830;
+}
+.expiry-alert-text {
+  flex: 1 1 240px;
+}
+.expiry-alert-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #ecb4b8;
+  color: #8f161c;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.expiry-alert-link:hover {
+  background: #fde8e8;
+  border-color: #d68a8f;
+}
+
+/* Segmen & chip Kedaluwarsa di Analisis Persediaan */
+.insight-health-bar .seg-kedaluwarsa,
+.dot-kedaluwarsa,
+.summary-dot.expired {
+  background: #9f1d24;
+}
+.insight-chip.is-kedaluwarsa {
+  background: #fadcdc;
+  color: #8f161c;
+}
+
+/* Filter & strip ringkasan 5 kolom saat ada obat kedaluwarsa */
+.medicine-summary.has-expired {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.medicine-summary > .medicine-summary-item.is-expired .summary-metric b {
+  color: #9f1d24;
+}
+.filter-button.tone-kedaluwarsa {
+  border-color: #ebb0b4;
+  color: #8f161c;
+  background: #fff2f3;
+}
+.filter-button.tone-kedaluwarsa span {
+  color: #8f161c;
+  background: #f8d2d5;
+}
+.filter-button.tone-kedaluwarsa:hover,
+.filter-button.tone-kedaluwarsa.selected {
+  border-color: #a81c24;
+  color: #721016;
+  background: #fadcdc;
+  box-shadow: 0 0 0 1px rgba(168, 28, 36, .18);
+}
+.filter-button.tone-kedaluwarsa.selected span {
+  color: #fff;
+  background: #a81c24;
+}
+
+@media (max-width: 620px) {
+  .medicine-summary.has-expired {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .medicine-summary.has-expired > .medicine-summary-item:nth-child(3) {
+    border-right: 0;
+  }
+}
+
+/* Footer menempel di dasar layar tanpa celah putih di bawahnya & lebar halaman konsisten */
+html,
+body {
+  overflow-x: clip;
+}
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 100%;
+}
+.page-container {
+  flex: 1 0 auto;
+  align-self: stretch;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  margin-right: 0;
+}
+.dashboard-footer {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+/* 5 KPI Cards di Dashboard saat ada obat kedaluwarsa */
+.stats-grid.has-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.stat-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.stat-card-link .stat-card {
+  height: 100%;
+  border-color: #f0c2c5;
+  background: #fff9f9;
+}
+.stat-card.expired .stat-symbol {
+  color: #9f1d24;
+  background: #fadcdc;
+}
+.stat-card.expired .stat-value {
+  color: #9f1d24;
+}
+.stat-card.expired .stat-note {
+  color: #8f161c;
+  font-weight: 600;
+}
+.attention-expired-meta {
+  margin: 8px 0 8px;
+  color: #8f161c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+@media (max-width: 1180px) {
+  .stats-grid.has-five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .stats-grid.has-five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats-grid.has-five .stat-card-link {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Switch 3 kartu di Perbarui Stok (Stok Masuk, Stok Keluar, Obat Kedaluwarsa) */
+.stock-type-switch-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stock-type-switch b.stock-type-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.expired-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #fadcdc;
+  color: #8f161c;
+  font-size: 12px;
+  font-weight: 750;
+}
+.stock-type-switch button.active.expired {
+  border-color: #e6a8ad;
+  background: #fff4f4;
+  box-shadow: 0 0 0 2px rgba(180, 35, 40, .06);
+}
+.stock-type-switch button.active.expired .stock-type-icon,
+.stock-type-switch button:nth-child(3) .stock-type-icon {
+  color: #b42328;
+  background: #fde7e8;
+}
+.transaction-chip.kedaluwarsa {
+  color: #8f161c;
+  background: #fadcdc;
+}
+.stock-submit-button.is-expired-submit {
+  border-color: #b42328;
+  background-color: #b42328;
+}
+.stock-submit-button.is-expired-submit:hover:not(:disabled) {
+  border-color: #921b1f;
+  background-color: #921b1f;
+  box-shadow: 0 6px 14px rgba(180, 35, 40, .24);
+}
+
+@media (max-width: 900px) {
+  .stock-type-switch-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Kerapian header Analisis Persediaan & pill RINGKASAN AI di mobile */
+.beta-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 620px) {
+  .insight-panel .panel-heading {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .insight-panel .insight-title {
+    flex: 1 1 190px;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+  }
+  .insight-panel .panel-heading h2 {
+    font-size: 16.5px;
+    line-height: 22px;
+  }
+  .insight-panel .panel-heading p {
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+  .insight-panel .beta-pill {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+}
+
+/* Aksi baris Edit + Catat stok di Daftar Obat & kerapatan kolom agar muat di layar laptop */
+table th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+table td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.medicine-data-table {
+  min-width: 720px;
+}
+.medicine-data-table th,
+.medicine-data-table td {
+  padding: 9px 8px;
+}
+.medicine-data-table th:first-child,
+.medicine-data-table td:first-child {
+  padding-left: 14px;
+}
+.medicine-data-table th:last-child,
+.medicine-data-table td:last-child {
+  padding-right: 14px;
+}
+.medicine-name-cell {
+  min-width: 125px;
+}
+.medicine-name-cell small {
+  margin-top: 1px;
+}
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-edit-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid #c6d3cd;
+  border-radius: 7px;
+  background: #fff;
+  color: #2f3e38;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.row-edit-button:hover:not(:disabled) {
+  border-color: #7eb0a0;
+  background: #eef7f4;
+  color: #0b564a;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 29, 41, .07);
+}
+.row-edit-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
 }
