@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api, clearToken } from '../api.js';
+import { Link } from 'react-router-dom';
+import { api, getCachedData, setCachedData } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import StockChart from '../components/StockChart.jsx';
 import {
@@ -75,20 +75,23 @@ function StatCard({ label, value, note, tone, symbol }) {
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState(null);
+  const initialCache = getCachedData('dashboard');
+  const [data, setData] = useState(initialCache?.data ?? null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCache);
   const [query, setQuery] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const navigate = useNavigate();
+  const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async ({ force = false } = {}) => {
+    if (!force && getCachedData('dashboard')) return;
     setLoading(true);
     setError('');
     try {
       const result = await api('/dashboard');
+      const now = new Date();
       setData(result);
-      setLastUpdated(new Date());
+      setLastUpdated(now);
+      setCachedData('dashboard', { data: result, lastUpdated: now });
     } catch (err) {
       setError(err.message || 'Gagal memuat data dashboard.');
     } finally {
@@ -134,11 +137,6 @@ export default function DashboardPage() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [medicines]);
 
-  function handleLogout() {
-    clearToken();
-    navigate('/login', { replace: true });
-  }
-
   return (
     <div className="app-shell">
       <AppNavigation />
@@ -152,7 +150,7 @@ export default function DashboardPage() {
           </div>
           <div className="dashboard-actions">
             <span className="sync-indicator"><i /> {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
-            <button className="refresh-button" type="button" onClick={loadDashboard} disabled={loading}>
+            <button className="refresh-button" type="button" onClick={() => loadDashboard({ force: true })} disabled={loading}>
               <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
             </button>
           </div>
@@ -162,7 +160,7 @@ export default function DashboardPage() {
           <div className="dashboard-error" role="alert">
             <strong>Data dashboard tidak dapat dimuat.</strong>
             <span>{error}</span>
-            <button type="button" onClick={loadDashboard}>Coba lagi</button>
+            <button type="button" onClick={() => loadDashboard({ force: true })}>Coba lagi</button>
           </div>
         )}
 

@@ -1,8 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, getUser } from "../api.js";
+import { api, getCachedData, getUser, setCachedData } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
-import { ArrowDownLeft, ArrowUpRight, ClipboardList } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ClipboardList,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 
 function today() {
   const date = new Date();
@@ -35,44 +44,41 @@ export default function HistoryPage() {
     setStartDate("");
     setEndDate("");
   }
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialCache = getCachedData("history");
+  const [transactions, setTransactions] = useState(initialCache?.transactions ?? []);
+  const [loading, setLoading] = useState(!initialCache);
   const [loadError, setLoadError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
+
+  const loadHistory = useCallback(async ({ force = false } = {}) => {
+    if (!force && getCachedData("history")) return;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const rows = [];
+      let page = 1;
+
+      while (true) {
+        const { transaksi, total } = await api(`/stok?halaman=${page}`);
+        rows.push(...transaksi);
+        if (!transaksi.length || rows.length >= total) break;
+        page += 1;
+      }
+
+      const now = new Date();
+      setTransactions(rows);
+      setLastUpdated(now);
+      setCachedData("history", { transactions: rows, lastUpdated: now });
+    } catch (error) {
+      setLoadError(error.message || "Gagal memuat riwayat transaksi.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadHistory() {
-      try {
-        const rows = [];
-        let page = 1;
-
-        // API mengirim maksimal 50 transaksi per halaman.
-        // Ambil semua halaman agar pencarian juga mencakup transaksi lama.
-        while (active) {
-          const { transaksi, total } = await api(`/stok?halaman=${page}`);
-          if (!active) return;
-
-          rows.push(...transaksi);
-          if (!transaksi.length || rows.length >= total) break;
-
-          page += 1;
-        }
-
-        if (active) setTransactions(rows);
-      } catch (error) {
-        if (active)
-          setLoadError(error.message || "Gagal memuat riwayat transaksi.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
     loadHistory();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [loadHistory]);
 
   const filteredTransactions = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -103,9 +109,27 @@ export default function HistoryPage() {
               Puja.
             </p>
           </div>
-          <Link className="refresh-button history-add-link" to="/stok">
-            <span aria-hidden="true">＋</span> Catat Transaksi
-          </Link>
+          <div className="history-title-actions">
+            <span className="sync-indicator">
+              <i />
+              {lastUpdated
+                ? `Diperbarui ${lastUpdated.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
+                : "Sinkronisasi data"}
+            </span>
+            <button
+              className="refresh-button"
+              type="button"
+              onClick={() => loadHistory({ force: true })}
+              disabled={loading}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>{loading ? "Memuat..." : "Muat ulang"}</span>
+            </button>
+            <Link className="add-medicine-button history-add-link" to="/stok">
+              <Plus size={15} aria-hidden="true" />
+              <span>Catat Transaksi</span>
+            </Link>
+          </div>
         </section>
 
         <section
@@ -137,13 +161,16 @@ export default function HistoryPage() {
               onClick={resetFilters}
               disabled={!hasFilters}
             >
-              ↺ Reset filter
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Reset filter</span>
             </button>
           </div>
 
           <div className="history-filters">
             <label className="search-box history-search">
-              <span aria-hidden="true">⌕</span>
+              <span aria-hidden="true">
+                <Search size={15} />
+              </span>
               <input
                 type="search"
                 value={query}
@@ -151,6 +178,15 @@ export default function HistoryPage() {
                 placeholder="Cari nama obat atau keterangan..."
                 aria-label="Cari nama obat atau keterangan"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Hapus pencarian"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              )}
             </label>
             <label className="history-filter-field">
               <span>Jenis transaksi</span>
@@ -218,8 +254,8 @@ export default function HistoryPage() {
                     const isIncoming = transaction.jenis === "masuk";
                     return (
                       <tr key={transaction.id}>
-                        <td>{formatDate(transaction.tanggal_transaksi)}</td>
-                        <td>{transaction.obat?.nama || "Tidak diketahui"}</td>
+                        <td className="history-date-cell">{formatDate(transaction.tanggal_transaksi)}</td>
+                        <td className="medicine-name">{transaction.obat?.nama || "Tidak diketahui"}</td>
                         <td>
                           <span className={`history-type-badge ${isIncoming ? "masuk" : "keluar"}`}>
                             {isIncoming ? (

@@ -14,9 +14,23 @@ export const setUser = (user) => {
   if (user) localStorage.setItem('apotek_user', JSON.stringify(user));
   else localStorage.removeItem('apotek_user');
 };
+const dataCache = new Map();
+
+export const getCachedData = (key) => dataCache.get(key) ?? null;
+export const setCachedData = (key, value) => dataCache.set(key, value);
+export const invalidateCache = (keys) => {
+  if (!keys) {
+    dataCache.clear();
+    return;
+  }
+  const list = Array.isArray(keys) ? keys : [keys];
+  for (const key of list) dataCache.delete(key);
+};
+
 export const clearToken = () => {
   localStorage.removeItem('token');
   localStorage.removeItem('apotek_user');
+  dataCache.clear();
 };
 
 export async function api(path, { method = 'GET', body } = {}) {
