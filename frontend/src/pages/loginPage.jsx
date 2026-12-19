@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pill, Eye, EyeOff, AlertCircle, ShieldCheck, LogIn } from 'lucide-react';
-import { api, setToken, setUser } from '../api.js';
+import { api, clearToken, setToken, setUser } from '../api.js';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -20,6 +20,7 @@ export default function LoginPage() {
         method: 'POST',
         body: { email: email.trim(), password },
       });
+      clearToken();
       setToken(data.token);
       setUser(data.user || { email: email.trim() });
       navigate('/', { replace: true });

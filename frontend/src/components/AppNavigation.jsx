@@ -5,6 +5,7 @@ import {
   Pill,
   ArrowLeftRight,
   History,
+  Archive,
   User,
   LogOut,
   ChevronLeft,
@@ -23,6 +24,7 @@ const items = [
   { to: '/obat', label: 'Daftar Obat', short: 'Obat', Icon: Pill },
   { to: '/stok', label: 'Perbarui Stok', short: 'Stok', Icon: ArrowLeftRight },
   { to: '/riwayat', label: 'Riwayat Transaksi', short: 'Riwayat', Icon: History },
+  { to: '/arsip', label: 'Arsip Obat', short: 'Arsip', Icon: Archive },
 ];
 
 export default function AppNavigation() {
@@ -33,7 +35,7 @@ export default function AppNavigation() {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
-    if (currentUser?.email || !getToken()) return;
+    if (!getToken()) return;
     let active = true;
     api('/auth/me')
       .then((res) => {
@@ -45,7 +47,7 @@ export default function AppNavigation() {
     return () => {
       active = false;
     };
-  }, [currentUser]);
+  }, []);
 
   useEffect(() => {
     if (!confirmLogout) return;

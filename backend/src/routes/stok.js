@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import { db } from '../supabase.js';
+import { getTodayWibIso } from '../utils/stockStatus.js';
 
 const router = Router();
 
 const USER_EMAIL_CACHE_TTL_MS = 5 * 60 * 1000;
 let userEmailCache = { map: {}, expiresAt: 0 };
 
-async function getEmailByUserId() {
-  if (Date.now() < userEmailCache.expiresAt) {
+async function getEmailByUserId(requiredIds = []) {
+  const missingFromCache = requiredIds.some((uid) => !userEmailCache.map[uid]);
+  if (!missingFromCache && Date.now() < userEmailCache.expiresAt) {
     return userEmailCache.map;
   }
-  const map = {};
+  const map = { ...userEmailCache.map };
   try {
     if (db.auth?.admin?.listUsers) {
       const { data: usersResult } = await db.auth.admin.listUsers({ perPage: 200 });
@@ -52,12 +54,33 @@ router.get('/', async (req, res) => {
   }
 
   const userIds = [...new Set((data || []).map((row) => row.user_id).filter(Boolean))];
-  const emailByUserId = userIds.length > 0 ? await getEmailByUserId() : {};
+  const emailByUserId = userIds.length > 0 ? await getEmailByUserId(userIds) : {};
+  if (req.user?.id && req.user?.email) {
+    emailByUserId[req.user.id] = req.user.email;
+  }
 
-  const enriched = (data || []).map((row) => ({
-    ...row,
-    petugas_email: row.user_id ? emailByUserId[row.user_id] || null : null,
-  }));
+  const rowIds = (data || []).map((row) => row.id);
+  const cancelledIds = new Set();
+  if (rowIds.length > 0) {
+    const { data: reversals } = await db
+      .from('transaksi_stok')
+      .select('catatan')
+      .ilike('catatan', '[BATAL #%');
+    for (const r of reversals || []) {
+      const match = String(r.catatan || '').match(/^\[BATAL #(\d+)\]/);
+      if (match) cancelledIds.add(Number(match[1]));
+    }
+  }
+
+  const enriched = (data || []).map((row) => {
+    const isReversal = /^\[BATAL #\d+\]/.test(String(row.catatan || ''));
+    return {
+      ...row,
+      petugas_email: row.user_id ? emailByUserId[row.user_id] || null : null,
+      sudah_dibatalkan: cancelledIds.has(row.id),
+      adalah_pembatalan: isReversal,
+    };
+  });
 
   return res.json({ transaksi: enriched, halaman, total: count });
 });
@@ -137,6 +160,82 @@ router.post('/', async (req, res) => {
   return res.status(201).json({
     message: 'Stok berhasil diperbarui.',
     sisa_stok: data,
+  });
+});
+
+// POST /api/stok/:id/batalkan -> buat transaksi koreksi lawan (audit-safe)
+router.post('/:id/batalkan', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: 'ID transaksi tidak valid.' });
+  }
+
+  const alasan = typeof req.body?.alasan === 'string' ? req.body.alasan.trim() : '';
+
+  const { data: tx, error: findError } = await db
+    .from('transaksi_stok')
+    .select('id, obat_id, jenis, jumlah, tanggal_transaksi, catatan, obat(nama, satuan, is_active)')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findError) {
+    console.error('Cari transaksi batalkan error:', findError);
+    return res.status(500).json({ message: 'Gagal memeriksa transaksi.' });
+  }
+  if (!tx) {
+    return res.status(404).json({ message: 'Transaksi tidak ditemukan.' });
+  }
+  if (!['masuk', 'keluar'].includes(tx.jenis)) {
+    return res.status(400).json({ message: 'Hanya transaksi Stok Masuk atau Stok Keluar yang dapat dibatalkan.' });
+  }
+  if (/^\[BATAL #\d+\]/.test(String(tx.catatan || ''))) {
+    return res.status(400).json({ message: 'Transaksi koreksi pembatalan tidak dapat dibatalkan ulang.' });
+  }
+  if (tx.obat && tx.obat.is_active === false) {
+    return res.status(400).json({
+      message: `Obat ${tx.obat.nama} sedang diarsipkan. Pulihkan obat terlebih dahulu sebelum membatalkan transaksi.`,
+    });
+  }
+
+  const { data: existingReversal, error: dupError } = await db
+    .from('transaksi_stok')
+    .select('id')
+    .ilike('catatan', `[BATAL #${id}]%`)
+    .limit(1);
+
+  if (dupError) {
+    console.error('Cek duplikat pembatalan error:', dupError);
+    return res.status(500).json({ message: 'Gagal memeriksa status pembatalan transaksi.' });
+  }
+  if (existingReversal && existingReversal.length > 0) {
+    return res.status(400).json({ message: 'Transaksi ini sudah pernah dibatalkan sebelumnya.' });
+  }
+
+  const reverseJenis = tx.jenis === 'masuk' ? 'keluar' : 'masuk';
+  const jenisLabel = tx.jenis === 'masuk' ? 'Stok Masuk' : 'Stok Keluar';
+  const catatanKoreksi = `[BATAL #${id}] Pembatalan ${jenisLabel} (${tx.tanggal_transaksi})${alasan ? ` — ${alasan}` : ''}`;
+
+  const { data: sisaStok, error: rpcError } = await db.rpc('catat_transaksi', {
+    p_obat_id: tx.obat_id,
+    p_jenis: reverseJenis,
+    p_jumlah: tx.jumlah,
+    p_catatan: catatanKoreksi,
+    p_user_id: req.user.id,
+    p_tanggal_transaksi: getTodayWibIso(),
+    p_tanggal_expired: null,
+  });
+
+  if (rpcError?.code === 'P0001') {
+    return res.status(400).json({ message: rpcError.message });
+  }
+  if (rpcError) {
+    console.error('Gagal membatalkan transaksi:', rpcError);
+    return res.status(500).json({ message: 'Gagal mencatat transaksi pembatalan.' });
+  }
+
+  return res.status(201).json({
+    message: `Transaksi ${jenisLabel} ${tx.obat?.nama || ''} (${tx.jumlah} ${tx.obat?.satuan || 'unit'}) berhasil dibatalkan melalui jurnal koreksi.`,
+    sisa_stok: sisaStok,
   });
 });
 

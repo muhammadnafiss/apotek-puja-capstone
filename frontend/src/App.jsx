@@ -6,6 +6,7 @@ import DashboardPage from './pages/dashboardPage.jsx';
 import MedicinePage from './pages/medicinePage.jsx';
 import StockPage from './pages/stockPage.jsx';
 import HistoryPage from './pages/historyPage.jsx';
+import ArchivePage from './pages/archivePage.jsx';
 
 // Halaman dashboard tidak bisa dibuka tanpa login
 function ProtectedRoute({ children }) {
@@ -26,6 +27,15 @@ export default function App() {
           <GuestRoute>
             <LoginPage />
           </GuestRoute>
+        }
+      />
+
+      <Route
+        path="/arsip"
+        element={
+          <ProtectedRoute>
+            <ArchivePage />
+          </ProtectedRoute>
         }
       />
 

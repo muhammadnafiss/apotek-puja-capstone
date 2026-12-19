@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, getCachedData, getUser, setCachedData } from "../api.js";
+import { api, getCachedData, getUser, invalidateCache, setCachedData } from "../api.js";
 import AppNavigation from "../components/AppNavigation.jsx";
+import { downloadCsv } from "../utils/exportCsv.js";
 import {
+  AlertTriangle,
+  Archive,
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
   ClipboardList,
+  Download,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -49,6 +54,11 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(!initialCache);
   const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
   const loadHistory = useCallback(async ({ force = false } = {}) => {
     if (!force && getCachedData("history")) return;
@@ -79,6 +89,39 @@ export default function HistoryPage() {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    if (!cancelTarget) return;
+    function onKeyDown(event) {
+      if (event.key === "Escape" && !cancelling) {
+        setCancelTarget(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cancelTarget, cancelling]);
+
+  async function handleConfirmCancel(event) {
+    event.preventDefault();
+    if (!cancelTarget) return;
+    setCancelError("");
+    setCancelling(true);
+    try {
+      const res = await api(`/stok/${cancelTarget.id}/batalkan`, {
+        method: "POST",
+        body: { alasan: cancelReason.trim() || undefined },
+      });
+      setSuccessMsg(res.message || "Transaksi berhasil dibatalkan.");
+      setCancelTarget(null);
+      setCancelReason("");
+      invalidateCache(["dashboard", "medicines", "history"]);
+      await loadHistory({ force: true });
+    } catch (err) {
+      setCancelError(err.message || "Gagal membatalkan transaksi.");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   const filteredTransactions = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -132,6 +175,18 @@ export default function HistoryPage() {
           </div>
         </section>
 
+        {successMsg && (
+          <div className="success-banner" role="status">
+            <span className="success-banner-text">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{successMsg}</span>
+            </span>
+            <button type="button" onClick={() => setSuccessMsg("")} aria-label="Tutup notifikasi">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         <section
           className="history-summary"
           aria-label="Ringkasan riwayat transaksi"
@@ -155,15 +210,79 @@ export default function HistoryPage() {
               <h2>Semua Transaksi</h2>
               <p>Daftar aktivitas perubahan stok obat</p>
             </div>
-            <button
-              className="history-reset-button"
-              type="button"
-              onClick={resetFilters}
-              disabled={!hasFilters}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Reset filter</span>
-            </button>
+            <div className="history-heading-actions">
+              <button
+                type="button"
+                className="export-csv-button"
+                disabled={filteredTransactions.length === 0}
+                onClick={() => {
+                  const currentUser = getUser();
+                  downloadCsv(
+                    `riwayat-transaksi-apotek-puja-${today()}.csv`,
+                    [
+                      "Tanggal",
+                      "Nama Obat",
+                      "Jenis",
+                      "Jumlah",
+                      "Satuan",
+                      "Keterangan",
+                      "Petugas",
+                      "Status Koreksi",
+                    ],
+                    filteredTransactions.map((tx) => {
+                      const jenisLabel =
+                        tx.jenis === "masuk"
+                          ? "Stok Masuk"
+                          : tx.jenis === "arsip"
+                            ? "Diarsipkan"
+                            : tx.jenis === "pulihkan"
+                              ? "Dipulihkan"
+                              : "Stok Keluar";
+                      const email =
+                        tx.petugas_email ||
+                        (currentUser?.id && tx.user_id === currentUser.id
+                          ? currentUser.email
+                          : null);
+                      const petugas = email
+                        ? email.split("@")[0]
+                        : tx.user_id
+                          ? `Petugas #${String(tx.user_id).slice(0, 6)}`
+                          : "Sistem";
+                      const statusKoreksi = tx.sudah_dibatalkan
+                        ? "Dibatalkan"
+                        : tx.adalah_pembatalan
+                          ? "Koreksi"
+                          : "Normal";
+                      return [
+                        formatDate(tx.tanggal_transaksi),
+                        tx.obat?.nama || "Tidak diketahui",
+                        jenisLabel,
+                        tx.jenis === "arsip" || tx.jenis === "pulihkan"
+                          ? 0
+                          : Number(tx.jumlah) || 0,
+                        tx.obat?.satuan || "",
+                        tx.catatan || "",
+                        petugas,
+                        statusKoreksi,
+                      ];
+                    }),
+                  );
+                }}
+                title="Unduh riwayat transaksi yang tampil saat ini ke format CSV"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Unduh CSV</span>
+              </button>
+              <button
+                className="history-reset-button"
+                type="button"
+                onClick={resetFilters}
+                disabled={!hasFilters}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Reset filter</span>
+              </button>
+            </div>
           </div>
 
           <div className="history-filters">
@@ -197,6 +316,8 @@ export default function HistoryPage() {
                 <option value="semua">Semua jenis</option>
                 <option value="masuk">Stok masuk</option>
                 <option value="keluar">Stok keluar</option>
+                <option value="arsip">Diarsipkan</option>
+                <option value="pulihkan">Dipulihkan</option>
               </select>
             </label>
             <label className="history-filter-field">
@@ -230,12 +351,13 @@ export default function HistoryPage() {
                   <th>JUMLAH</th>
                   <th>KETERANGAN</th>
                   <th>PETUGAS</th>
+                  <th>AKSI</th>
                 </tr>
               </thead>
               <tbody>
                 {loading || loadError || filteredTransactions.length === 0 ? (
                   <tr>
-                    <td className="history-empty-cell" colSpan={6}>
+                    <td className="history-empty-cell" colSpan={7}>
                       {loading ? (
                         <p role="status">Memuat riwayat transaksi...</p>
                       ) : loadError ? (
@@ -251,26 +373,44 @@ export default function HistoryPage() {
                   </tr>
                 ) : (
                   filteredTransactions.map((transaction) => {
-                    const isIncoming = transaction.jenis === "masuk";
+                    const jenis = transaction.jenis;
+                    const isIncoming = jenis === "masuk";
+                    const isArchive = jenis === "arsip";
+                    const isRestore = jenis === "pulihkan";
+                    const isLifecycleEvent = isArchive || isRestore;
                     return (
                       <tr key={transaction.id}>
                         <td className="history-date-cell">{formatDate(transaction.tanggal_transaksi)}</td>
                         <td className="medicine-name">{transaction.obat?.nama || "Tidak diketahui"}</td>
                         <td>
-                          <span className={`history-type-badge ${isIncoming ? "masuk" : "keluar"}`}>
+                          <span className={`history-type-badge ${jenis}`}>
                             {isIncoming ? (
                               <ArrowDownLeft size={13} aria-hidden="true" />
+                            ) : isArchive ? (
+                              <Archive size={13} aria-hidden="true" />
+                            ) : isRestore ? (
+                              <RotateCcw size={13} aria-hidden="true" />
                             ) : (
                               <ArrowUpRight size={13} aria-hidden="true" />
                             )}
-                            {isIncoming ? "Stok Masuk" : "Stok Keluar"}
+                            {isIncoming
+                              ? "Stok Masuk"
+                              : isArchive
+                                ? "Diarsipkan"
+                                : isRestore
+                                  ? "Dipulihkan"
+                                  : "Stok Keluar"}
                           </span>
                         </td>
                         <td>
-                          <span className={`history-qty ${isIncoming ? "masuk" : "keluar"}`}>
-                            {isIncoming ? "+" : "−"}
-                            {formatNumber(transaction.jumlah)} {transaction.obat?.satuan ?? ""}
-                          </span>
+                          {isLifecycleEvent ? (
+                            <span className="history-qty neutral">—</span>
+                          ) : (
+                            <span className={`history-qty ${isIncoming ? "masuk" : "keluar"}`}>
+                              {isIncoming ? "+" : "−"}
+                              {formatNumber(transaction.jumlah)} {transaction.obat?.satuan ?? ""}
+                            </span>
+                          )}
                         </td>
                         <td>{transaction.catatan || "—"}</td>
                         <td title={transaction.petugas_email || transaction.user_id || ""}>
@@ -290,6 +430,29 @@ export default function HistoryPage() {
                             if (!transaction.user_id) return "Sistem";
                             return `Petugas #${String(transaction.user_id).slice(0, 6)}`;
                           })()}
+                        </td>
+                        <td>
+                          {transaction.sudah_dibatalkan ? (
+                            <span className="history-action-tag is-cancelled">Dibatalkan</span>
+                          ) : transaction.adalah_pembatalan ? (
+                            <span className="history-action-tag is-reversal">Koreksi</span>
+                          ) : ["masuk", "keluar"].includes(jenis) ? (
+                            <button
+                              type="button"
+                              className="row-delete-button"
+                              onClick={() => {
+                                setCancelError("");
+                                setCancelReason("");
+                                setSuccessMsg("");
+                                setCancelTarget(transaction);
+                              }}
+                            >
+                              <RotateCcw size={13} aria-hidden="true" />
+                              Batalkan
+                            </button>
+                          ) : (
+                            <span className="history-action-muted">—</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -312,6 +475,98 @@ export default function HistoryPage() {
         <span>Sistem Informasi Stok Obat Apotek Puja</span>
         <span>DATA PERSEDIAAN TERINTEGRASI</span>
       </footer>
+
+      {cancelTarget && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-tx-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !cancelling) {
+              setCancelTarget(null);
+            }
+          }}
+        >
+          <form className="modal-card modal-card-compact" onSubmit={handleConfirmCancel}>
+            <div className="modal-header">
+              <div>
+                <h2 id="cancel-tx-title">Batalkan Transaksi</h2>
+                <p>
+                  {cancelTarget.obat?.nama || "Obat"} ·{" "}
+                  <b>
+                    {cancelTarget.jenis === "masuk" ? "Stok Masuk +" : "Stok Keluar −"}
+                    {formatNumber(cancelTarget.jumlah)} {cancelTarget.obat?.satuan || ""}
+                  </b>
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setCancelTarget(null)}
+                disabled={cancelling}
+                aria-label="Tutup dialog"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="delete-modal-body">
+              <div className="delete-warning-box is-blocked">
+                <AlertTriangle size={18} aria-hidden="true" />
+                <div>
+                  <strong>Menggunakan Jurnal Koreksi Otomatis</strong>
+                  <p>
+                    Baris riwayat lama tidak dihapus demi jejak audit. Sistem akan mencatat transaksi{" "}
+                    <b>
+                      {cancelTarget.jenis === "masuk" ? "Stok Keluar" : "Stok Masuk"} (
+                      {formatNumber(cancelTarget.jumlah)} {cancelTarget.obat?.satuan || "unit"})
+                    </b>{" "}
+                    untuk mengembalikan stok ke jumlah semula.
+                  </p>
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="cancel-tx-reason">Alasan Pembatalan (Opsional)</label>
+                <input
+                  id="cancel-tx-reason"
+                  type="text"
+                  placeholder="Contoh: Salah input jumlah atau salah pilih obat"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  disabled={cancelling}
+                />
+              </div>
+
+              {cancelError && (
+                <div className="dashboard-error" role="alert">
+                  <span>{cancelError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="modal-cancel"
+                onClick={() => setCancelTarget(null)}
+                disabled={cancelling}
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                className="delete-danger-button"
+                disabled={cancelling}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                {cancelling ? "Membatalkan..." : "Ya, Batalkan Transaksi"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

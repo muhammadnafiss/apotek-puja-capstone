@@ -6,7 +6,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Info,
   Pill,
   Search,
@@ -53,6 +55,7 @@ export default function StockPage() {
     initialMatched ? initialMatched.nama : "",
   );
   const [comboOpen, setComboOpen] = useState(false);
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [quantity, setQuantity] = useState(() =>
     initialJenis === "kedaluwarsa" && initialMatched
       ? String(Number(initialMatched.stok_saat_ini) || "")
@@ -67,6 +70,7 @@ export default function StockPage() {
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const comboRef = useRef(null);
+  const typeMenuRef = useRef(null);
 
   useEffect(() => {
     const cached = getCachedData("medicines");
@@ -127,6 +131,9 @@ export default function StockPage() {
     function handleOutsideClick(event) {
       if (comboRef.current && !comboRef.current.contains(event.target)) {
         setComboOpen(false);
+      }
+      if (typeMenuRef.current && !typeMenuRef.current.contains(event.target)) {
+        setTypeMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -310,61 +317,6 @@ export default function StockPage() {
           </Link>
         </section>
 
-        <section
-          className="stock-type-switch stock-type-switch-3"
-          aria-label="Jenis transaksi"
-        >
-          <button
-            type="button"
-            className={type === "masuk" ? "active incoming" : ""}
-            aria-pressed={type === "masuk"}
-            onClick={() => switchType("masuk")}
-          >
-            <span className="stock-type-icon" aria-hidden="true">
-              <ArrowDownLeft size={20} />
-            </span>
-            <span>
-              <b>Stok Masuk</b>
-              <small>Catat obat yang diterima</small>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={type === "keluar" ? "active outgoing" : ""}
-            aria-pressed={type === "keluar"}
-            onClick={() => switchType("keluar")}
-          >
-            <span className="stock-type-icon" aria-hidden="true">
-              <ArrowUpRight size={20} />
-            </span>
-            <span>
-              <b>Stok Keluar</b>
-              <small>Catat obat yang digunakan atau terjual</small>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={type === "kedaluwarsa" ? "active expired" : ""}
-            aria-pressed={type === "kedaluwarsa"}
-            onClick={() => switchType("kedaluwarsa")}
-          >
-            <span className="stock-type-icon" aria-hidden="true">
-              <AlertTriangle size={20} />
-            </span>
-            <span>
-              <b className="stock-type-title-row">
-                Obat Kedaluwarsa
-                {expiredMedicines.length > 0 && (
-                  <span className="expired-count-pill">
-                    {expiredMedicines.length}
-                  </span>
-                )}
-              </b>
-              <small>Tarik &amp; musnahkan obat lewat ED</small>
-            </span>
-          </button>
-        </section>
-
         <div className="stock-layout">
           <section className="panel stock-form-panel">
             <div className="stock-form-heading">
@@ -430,6 +382,127 @@ export default function StockPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="form-field full-field" ref={typeMenuRef}>
+                  <label htmlFor="stock-transaction-type">
+                    Jenis Transaksi <em>*</em>
+                  </label>
+                  <div className="stock-type-dropdown">
+                    <button
+                      id="stock-transaction-type"
+                      type="button"
+                      className={`stock-type-trigger is-${type} ${typeMenuOpen ? "is-open" : ""}`}
+                      aria-haspopup="listbox"
+                      aria-expanded={typeMenuOpen}
+                      onClick={() => setTypeMenuOpen((open) => !open)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setTypeMenuOpen(false);
+                      }}
+                    >
+                      <span className={`stock-type-badge is-${type}`} aria-hidden="true">
+                        {type === "masuk" ? (
+                          <ArrowDownLeft size={16} />
+                        ) : type === "kedaluwarsa" ? (
+                          <AlertTriangle size={16} />
+                        ) : (
+                          <ArrowUpRight size={16} />
+                        )}
+                      </span>
+                      <span className="stock-type-copy">
+                        <strong className="stock-type-title-row">
+                          {type === "masuk"
+                            ? "Stok Masuk"
+                            : type === "kedaluwarsa"
+                              ? "Obat Kedaluwarsa"
+                              : "Stok Keluar"}
+                          {type === "kedaluwarsa" && expiredMedicines.length > 0 && (
+                            <span className="expired-count-pill">
+                              {expiredMedicines.length}
+                            </span>
+                          )}
+                        </strong>
+                        <small>
+                          {type === "masuk"
+                            ? "Catat obat yang diterima dari distributor"
+                            : type === "kedaluwarsa"
+                              ? "Tarik & musnahkan obat lewat tanggal ED"
+                              : "Catat obat yang digunakan atau terjual"}
+                        </small>
+                      </span>
+                      <span className="stock-type-chevron" aria-hidden="true">
+                        <ChevronDown size={17} />
+                      </span>
+                    </button>
+
+                    {typeMenuOpen && (
+                      <div
+                        className="stock-type-menu"
+                        role="listbox"
+                        aria-label="Pilih jenis transaksi"
+                      >
+                        {[
+                          {
+                            value: "masuk",
+                            title: "Stok Masuk",
+                            desc: "Catat obat yang diterima dari distributor",
+                            icon: <ArrowDownLeft size={16} />,
+                          },
+                          {
+                            value: "keluar",
+                            title: "Stok Keluar",
+                            desc: "Catat obat yang digunakan atau terjual",
+                            icon: <ArrowUpRight size={16} />,
+                          },
+                          {
+                            value: "kedaluwarsa",
+                            title: "Obat Kedaluwarsa",
+                            desc: "Tarik & musnahkan obat lewat tanggal ED",
+                            icon: <AlertTriangle size={16} />,
+                            count: expiredMedicines.length,
+                          },
+                        ].map((opt) => {
+                          const selected = type === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              className={`stock-type-option is-${opt.value} ${selected ? "is-selected" : ""}`}
+                              onClick={() => {
+                                switchType(opt.value);
+                                setTypeMenuOpen(false);
+                              }}
+                            >
+                              <span
+                                className={`stock-type-badge is-${opt.value}`}
+                                aria-hidden="true"
+                              >
+                                {opt.icon}
+                              </span>
+                              <span className="stock-type-copy">
+                                <strong className="stock-type-title-row">
+                                  {opt.title}
+                                  {opt.count > 0 && (
+                                    <span className="expired-count-pill">
+                                      {opt.count}
+                                    </span>
+                                  )}
+                                </strong>
+                                <small>{opt.desc}</small>
+                              </span>
+                              {selected && (
+                                <span className="stock-type-check" aria-hidden="true">
+                                  <Check size={16} />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 <div className="form-field full-field" ref={comboRef}>
                   <label htmlFor="stock-medicine-search">

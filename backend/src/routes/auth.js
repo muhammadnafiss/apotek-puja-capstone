@@ -1,9 +1,17 @@
 
 import { Router } from 'express';
-import { authClient } from '../supabase.js';
+import { createClient } from '@supabase/supabase-js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
+
+function createFreshAuthClient() {
+  return createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+}
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
@@ -21,8 +29,9 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const freshAuth = createFreshAuthClient();
     const { data, error } =
-      await authClient.auth.signInWithPassword({
+      await freshAuth.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
