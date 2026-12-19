@@ -4,7 +4,9 @@ import { api, getCachedData, invalidateCache, setCachedData } from '../api.js';
 import AppNavigation from '../components/AppNavigation.jsx';
 import AddMedicineModal from '../components/AddMedicineModal.jsx';
 import EditMedicineModal from '../components/EditMedicineModal.jsx';
-import { RefreshCw, Plus, Search, X, Info, CheckCircle2, AlertTriangle, ArrowDownLeft, Pencil } from 'lucide-react';
+import DeleteMedicineModal from '../components/DeleteMedicineModal.jsx';
+import { downloadCsv } from '../utils/exportCsv.js';
+import { RefreshCw, Plus, Search, X, Info, CheckCircle2, AlertTriangle, ArrowDownLeft, Pencil, Trash2, Archive, Download } from 'lucide-react';
 
 function formatNumber(value) {
   return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
@@ -102,6 +104,7 @@ export default function MedicinePage() {
   const [lastUpdated, setLastUpdated] = useState(initialCache?.lastUpdated ?? null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState(null);
+  const [deletingTarget, setDeletingTarget] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
 
   const loadMedicines = useCallback(async ({ force = false } = {}) => {
@@ -186,12 +189,23 @@ export default function MedicinePage() {
           </div>
           <div className="medicine-title-actions">
             <span className="sync-indicator"><i />{lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Sinkronisasi data'}</span>
-            <button className="refresh-button" type="button" onClick={() => loadMedicines({ force: true })} disabled={loading}>
-              <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
-            </button>
-            <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
-              <span aria-hidden="true"><Plus size={15} aria-hidden="true" /></span> Tambah Obat
-            </button>
+            <div className="medicine-action-buttons">
+              <Link className="refresh-button" to="/arsip">
+                <span aria-hidden="true"><Archive size={14} aria-hidden="true" /></span>
+                Arsip Obat
+              </Link>
+              <button
+                className="refresh-button"
+                type="button"
+                onClick={() => loadMedicines({ force: true })}
+                disabled={loading}
+              >
+                <span aria-hidden="true"><RefreshCw size={14} aria-hidden="true" /></span> {loading ? 'Memuat...' : 'Muat ulang'}
+              </button>
+              <button className="add-medicine-button" type="button" onClick={() => { setSuccessMsg(''); setShowAddModal(true); }}>
+                <span aria-hidden="true"><Plus size={15} aria-hidden="true" /></span> Tambah Obat
+              </button>
+            </div>
           </div>
         </section>
 
@@ -233,7 +247,44 @@ export default function MedicinePage() {
         <section className="panel medicine-catalog-panel">
           <div className="medicine-catalog-heading">
             <div><h2>Inventaris Obat</h2><p>Daftar persediaan obat yang tercatat di sistem</p></div>
-            <span className="inventory-count">{formatNumber(filteredMedicines.length)} dari {formatNumber(medicines.length)} obat</span>
+            <div className="catalog-heading-actions">
+              <span className="inventory-count">{formatNumber(filteredMedicines.length)} dari {formatNumber(medicines.length)} obat</span>
+              <button
+                type="button"
+                className="export-csv-button"
+                disabled={filteredMedicines.length === 0}
+                onClick={() => {
+                  const todayIso = new Date().toISOString().slice(0, 10);
+                  downloadCsv(
+                    `daftar-obat-apotek-puja-${todayIso}.csv`,
+                    [
+                      'Kode Obat',
+                      'Nama Obat',
+                      'Kategori',
+                      'Satuan',
+                      'Stok Saat Ini',
+                      'Stok Minimum',
+                      'Tanggal Kedaluwarsa',
+                      'Status',
+                    ],
+                    filteredMedicines.map((item) => [
+                      item.kode_obat || `ID-${item.id}`,
+                      item.nama,
+                      item.kategori || '',
+                      item.satuan || '',
+                      Number(item.stok_saat_ini) || 0,
+                      Number(item.stok_minimum) || 0,
+                      item.tanggal_ed ? String(item.tanggal_ed).slice(0, 10) : '',
+                      item.status,
+                    ]),
+                  );
+                }}
+                title="Unduh daftar obat yang tampil saat ini ke format CSV"
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Unduh CSV</span>
+              </button>
+            </div>
           </div>
 
           <div className="medicine-toolbar">
@@ -326,6 +377,18 @@ export default function MedicinePage() {
                                 <ArrowDownLeft size={13} aria-hidden="true" />
                                 {item.status === 'kedaluwarsa' ? 'Tarik ED' : 'Stok'}
                               </Link>
+                              <button
+                                type="button"
+                                className="row-delete-button"
+                                title={Number(item.stok_saat_ini) > 0 ? 'Kosongkan stok terlebih dahulu untuk menghapus obat' : 'Arsipkan / hapus obat'}
+                                onClick={() => {
+                                  setSuccessMsg('');
+                                  setDeletingTarget({ medicine: item, mode: 'archive' });
+                                }}
+                              >
+                                <Trash2 size={13} aria-hidden="true" />
+                                Hapus
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -382,6 +445,18 @@ export default function MedicinePage() {
               invalidateCache(['dashboard', 'medicines']);
               loadMedicines({ force: true });
             }
+          }}
+        />
+      )}
+      {deletingTarget && (
+        <DeleteMedicineModal
+          medicine={deletingTarget.medicine}
+          mode={deletingTarget.mode}
+          onClose={() => setDeletingTarget(null)}
+          onSuccess={(msg) => {
+            setSuccessMsg(msg);
+            invalidateCache(['dashboard', 'medicines', 'history']);
+            loadMedicines({ force: true });
           }}
         />
       )}

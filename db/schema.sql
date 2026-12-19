@@ -10,16 +10,22 @@ create table if not exists obat (
   stok_awal     integer not null default 0 check (stok_awal >= 0),
   stok_minimum  integer not null default 10 check (stok_minimum >= 0),
   tanggal_ed    date,
+  is_active     boolean not null default true,
+  deleted_at    timestamptz,
   created_at    timestamptz default now()
 );
 
-create unique index if not exists idx_obat_nama_unique on obat (lower(trim(nama)));
+create index if not exists idx_obat_is_active on obat (is_active);
+create unique index if not exists idx_obat_nama_unique on obat (lower(trim(nama))) where is_active = true;
 
 create table if not exists transaksi_stok (
   id                bigint generated always as identity primary key,
   obat_id           bigint not null references obat(id) on delete cascade,
-  jenis             text not null check (jenis in ('masuk', 'keluar')),
-  jumlah            integer not null check (jumlah > 0),
+  jenis             text not null check (jenis in ('masuk', 'keluar', 'arsip', 'pulihkan')),
+  jumlah            integer not null check (
+    (jenis in ('masuk', 'keluar') and jumlah > 0)
+    or (jenis in ('arsip', 'pulihkan') and jumlah = 0)
+  ),
   tanggal_transaksi date not null default current_date check (tanggal_transaksi <= current_date),
   tanggal_expired   date,
   catatan           text,
@@ -37,6 +43,7 @@ with agg as (
       - coalesce(sum(case when t.jenis = 'keluar' then t.jumlah end), 0) as stok_saat_ini
   from obat o
   left join transaksi_stok t on t.obat_id = o.id
+  where o.is_active = true
   group by o.id
 )
 select id, nama, kategori, satuan, stok_awal, stok_minimum, tanggal_ed, stok_saat_ini,

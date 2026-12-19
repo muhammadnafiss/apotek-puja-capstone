@@ -39,6 +39,28 @@ router.get('/', async (req, res) => {
   res.json(data.map((item) => enrichMedicineStatus(item, todayIso)));
 });
 
+// GET /api/obat/arsip -> daftar obat yang sudah diarsipkan (soft delete)
+router.get('/arsip', async (_req, res) => {
+  const { data, error } = await db
+    .from('obat')
+    .select('id, kode_obat, nama, kategori, satuan, stok_minimum, tanggal_ed, deleted_at')
+    .eq('is_active', false)
+    .order('deleted_at', { ascending: false, nullsFirst: false })
+    .order('nama');
+
+  if (error) {
+    if (error.code === '42703') {
+      return res.status(500).json({
+        message: 'Kolom arsip (is_active) belum tersedia di database. Jalankan migrasi SQL terlebih dahulu.',
+      });
+    }
+    console.error('Arsip obat error:', error);
+    return res.status(500).json({ message: 'Gagal mengambil daftar arsip obat.' });
+  }
+
+  res.json(data || []);
+});
+
 // POST /api/obat -> daftarkan obat baru
 router.post('/', async (req, res) => {
   const { nama, kategori, satuan, stok_awal, stok_minimum, tanggal_ed } = req.body || {};
@@ -154,6 +176,163 @@ router.put('/:id', async (req, res) => {
   res.status(200).json({
     message: `Data obat ${namaBersih} berhasil diperbarui.`,
     obat: updated,
+  });
+});
+
+// POST /api/obat/:id/pulihkan -> aktifkan kembali obat dari arsip
+router.post('/:id/pulihkan', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: 'ID obat tidak valid.' });
+  }
+
+  const { data: existing, error: findError } = await db
+    .from('obat')
+    .select('id, nama, is_active')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findError) {
+    console.error('Cari arsip obat error:', findError);
+    return res.status(500).json({ message: 'Gagal memeriksa data obat.' });
+  }
+  if (!existing) {
+    return res.status(404).json({ message: 'Obat tidak ditemukan.' });
+  }
+  if (existing.is_active) {
+    return res.status(400).json({ message: `Obat ${existing.nama} sudah aktif.` });
+  }
+
+  const { error: restoreError } = await db
+    .from('obat')
+    .update({ is_active: true, deleted_at: null })
+    .eq('id', id);
+
+  if (restoreError) {
+    if (restoreError.code === '23505') {
+      return res.status(409).json({
+        message: `Nama obat "${existing.nama}" sudah dipakai oleh obat aktif lain.`,
+      });
+    }
+    console.error('Pulihkan obat error:', restoreError);
+    return res.status(500).json({ message: 'Gagal memulihkan obat dari arsip.' });
+  }
+
+  const { error: logError } = await db.from('transaksi_stok').insert({
+    obat_id: id,
+    jenis: 'pulihkan',
+    jumlah: 0,
+    tanggal_transaksi: getTodayWibIso(),
+    catatan: `Obat ${existing.nama} dipulihkan kembali ke katalog aktif`,
+    user_id: req.user?.id || null,
+  });
+  if (logError) {
+    console.warn('Gagal mencatat riwayat pemulihan obat:', logError.message);
+  }
+
+  res.status(200).json({
+    message: `Obat ${existing.nama} berhasil dipulihkan ke daftar aktif.`,
+  });
+});
+
+// DELETE /api/obat/:id -> Tahap 1: Soft delete (arsip), Tahap 2 (?permanen=true): Hard delete
+router.delete('/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: 'ID obat tidak valid.' });
+  }
+
+  const permanen = req.query.permanen === 'true';
+
+  const { data: existing, error: findError } = await db
+    .from('obat')
+    .select('id, nama, satuan, is_active')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findError) {
+    if (findError.code === '42703') {
+      return res.status(500).json({
+        message: 'Kolom arsip (is_active) belum tersedia di database. Jalankan migrasi SQL terlebih dahulu.',
+      });
+    }
+    console.error('Cari obat hapus error:', findError);
+    return res.status(500).json({ message: 'Gagal memeriksa data obat.' });
+  }
+
+  if (!existing) {
+    return res.status(404).json({ message: 'Obat tidak ditemukan.' });
+  }
+
+  if (!permanen) {
+    if (!existing.is_active) {
+      return res.status(400).json({ message: `Obat ${existing.nama} sudah berada di arsip.` });
+    }
+
+    const { data: stockRow, error: stockError } = await db
+      .from('stok_obat')
+      .select('stok_saat_ini')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (stockError) {
+      console.error('Cek stok sebelum arsip error:', stockError);
+      return res.status(500).json({ message: 'Gagal memeriksa sisa stok obat.' });
+    }
+
+    const sisaStok = Number(stockRow?.stok_saat_ini) || 0;
+    if (sisaStok > 0) {
+      return res.status(400).json({
+        message: `Obat ${existing.nama} masih memiliki stok ${sisaStok} ${existing.satuan || 'unit'}. Kosongkan stok terlebih dahulu lewat Stok Keluar atau Penarikan ED.`,
+      });
+    }
+
+    const { error: archiveError } = await db
+      .from('obat')
+      .update({ is_active: false, deleted_at: new Date().toISOString() })
+      .eq('id', id);
+
+    if (archiveError) {
+      console.error('Arsipkan obat error:', archiveError);
+      return res.status(500).json({ message: 'Gagal mengarsipkan obat.' });
+    }
+
+    const { error: logError } = await db.from('transaksi_stok').insert({
+      obat_id: id,
+      jenis: 'arsip',
+      jumlah: 0,
+      tanggal_transaksi: getTodayWibIso(),
+      catatan: `Obat ${existing.nama} diarsipkan (dinonaktifkan dari katalog aktif)`,
+      user_id: req.user?.id || null,
+    });
+    if (logError) {
+      console.warn('Gagal mencatat riwayat pengarsipan obat:', logError.message);
+    }
+
+    return res.status(200).json({
+      message: `Obat ${existing.nama} berhasil diarsipkan. Riwayat transaksi tetap tersimpan.`,
+    });
+  }
+
+  // Tahap 2: Hard delete hanya diizinkan setelah obat diarsipkan (soft delete)
+  if (existing.is_active) {
+    return res.status(400).json({
+      message: `Arsipkan obat ${existing.nama} terlebih dahulu sebelum menghapus permanen dari database.`,
+    });
+  }
+
+  const { error: deleteError } = await db
+    .from('obat')
+    .delete()
+    .eq('id', id);
+
+  if (deleteError) {
+    console.error('Hapus permanen obat error:', deleteError);
+    return res.status(500).json({ message: 'Gagal menghapus obat secara permanen.' });
+  }
+
+  res.status(200).json({
+    message: `Obat ${existing.nama} beserta riwayat transaksinya telah dihapus permanen.`,
   });
 });
 
